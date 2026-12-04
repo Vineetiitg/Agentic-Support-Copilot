@@ -145,3 +145,44 @@ async def get_task_status_endpoint(job_id: str, user: UserContext = Depends(reso
     except Exception as e:
         logger.warning(f"Failed to check task status for job {job_id}: {e}")
         return {"job_id": job_id, "status": "failed", "error": str(e)}
+
+
+@router.get("/admin/feedback")
+async def admin_feedback_endpoint(
+    limit: int = 50,
+    only_negative: bool = False,
+    user: UserContext = Depends(resolve_user),
+):
+    require_admin(user)
+    from app.services.feedback_service import list_feedback
+
+    items = await list_feedback(limit=limit, only_negative=only_negative)
+    return {"status": "ok", "feedback": items}
+
+
+@router.get("/admin/eval/history")
+async def admin_eval_history_endpoint(limit: int = 20, user: UserContext = Depends(resolve_user)):
+    require_admin(user)
+    from sqlalchemy import desc, select
+    from app.auth.database import EvalRunRecord, get_db_session
+
+    async with get_db_session() as db:
+        rows = (await db.scalars(select(EvalRunRecord).order_by(desc(EvalRunRecord.created_at)).limit(limit))).all()
+        runs = [
+            {
+                "id": r.id,
+                "questions_count": r.questions_count,
+                "source_hit_rate": r.source_hit_rate,
+                "faithfulness": r.faithfulness,
+                "context_recall": r.context_recall,
+                "answer_relevancy": r.answer_relevancy,
+                "answer_correctness": r.answer_correctness,
+                "context_precision": r.context_precision,
+                "ood_interception_rate": r.ood_interception_rate,
+                "avg_latency_ms": r.avg_latency_ms,
+                "report_path": r.report_path,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in rows
+        ]
+    return {"status": "ok", "runs": runs}

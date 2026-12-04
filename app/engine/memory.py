@@ -13,14 +13,76 @@ logger = logging.getLogger(__name__)
 
 SESSION_TTL = 604800  # 7 days in seconds
 
+async def _persist_message_to_db(
+    user_id: str,
+    session_id: str,
+    role: str,
+    content: str,
+    sources: Optional[List[Dict[str, Any]]] = None,
+    confidence: Optional[float] = None,
+    cached: bool = False,
+    route: Optional[str] = None,
+    latency_ms: Optional[float] = None,
+) -> None:
+    try:
+        from datetime import datetime, timezone
+        from sqlalchemy import select
+        from app.auth.database import ChatMessageRecord, ChatSessionRecord, get_db_session
+
+        preview = content[:60] + "..." if len(content) > 60 else content
+        async with get_db_session() as db:
+            sess = await db.scalar(select(ChatSessionRecord).where(ChatSessionRecord.id == session_id))
+            if sess is None:
+                sess = ChatSessionRecord(
+                    id=session_id,
+                    user_id=user_id,
+                    last_preview=preview,
+                    updated_at=datetime.now(timezone.utc),
+                )
+                db.add(sess)
+            else:
+                sess.last_preview = preview
+                sess.updated_at = datetime.now(timezone.utc)
+
+            db.add(
+                ChatMessageRecord(
+                    session_id=session_id,
+                    user_id=user_id,
+                    role=role,
+                    content=content,
+                    sources_json=sources or [],
+                    confidence=confidence,
+                    cached=cached,
+                    route=route,
+                    latency_ms=latency_ms,
+                )
+            )
+    except Exception as exc:
+        logger.debug(f"DB session message persistence skipped ({exc})")
+
+
 async def add_session_message(
     user_id: str,
     session_id: str,
     role: str,
     content: str,
     sources: Optional[List[Dict[str, Any]]] = None,
-    confidence: Optional[float] = None
+    confidence: Optional[float] = None,
+    cached: bool = False,
+    route: Optional[str] = None,
+    latency_ms: Optional[float] = None,
 ) -> None:
+    await _persist_message_to_db(
+        user_id=user_id,
+        session_id=session_id,
+        role=role,
+        content=content,
+        sources=sources,
+        confidence=confidence,
+        cached=cached,
+        route=route,
+        latency_ms=latency_ms,
+    )
     try:
         redis = await get_redis_client()
         key = f"session:{user_id}:{session_id}:messages"
@@ -32,7 +94,10 @@ async def add_session_message(
             "content": content,
             "timestamp": time.time(),
             "sources": sources or [],
-            "confidence": confidence
+            "confidence": confidence,
+            "cached": cached,
+            "route": route,
+            "latency_ms": latency_ms,
         }
         await redis.rpush(key, json.dumps(msg))
         await redis.expire(key, SESSION_TTL)
@@ -67,10 +132,25 @@ async def get_session_summary(user_id: str, session_id: str) -> Optional[str]:
         raw_summary = await redis.get(summary_key)
         if raw_summary:
             return raw_summary.decode("utf-8") if isinstance(raw_summary, bytes) else str(raw_summary)
-        return None
     except Exception as e:
         logger.warning(f"Failed to get session summary from Redis: {e}")
-        return None
+
+    try:
+        from sqlalchemy import select
+        from app.auth.database import ChatSessionRecord, get_db_session
+
+        async with get_db_session() as db:
+            sess = await db.scalar(
+                select(ChatSessionRecord).where(
+                    ChatSessionRecord.id == session_id,
+                    ChatSessionRecord.user_id == user_id,
+                )
+            )
+            if sess and sess.summary:
+                return sess.summary
+    except Exception:
+        pass
+    return None
 
 async def summarize_session_if_needed(user_id: str, session_id: str) -> None:
     try:
@@ -140,18 +220,47 @@ async def get_session_history(user_id: str, session_id: str, limit: int = 6) -> 
         redis = await get_redis_client()
         key = f"session:{user_id}:{session_id}:messages"
         raw_msgs = await redis.lrange(key, -limit, -1)
-        if not raw_msgs:
-            return []
-        messages = []
-        for raw in raw_msgs:
-            try:
-                msg = json.loads(raw)
-                messages.append(msg)
-            except Exception:
-                continue
-        return messages
+        if raw_msgs:
+            messages = []
+            for raw in raw_msgs:
+                try:
+                    msg = json.loads(raw)
+                    messages.append(msg)
+                except Exception:
+                    continue
+            if messages:
+                return messages
     except Exception as e:
         logger.warning(f"Failed to get session history from Redis: {e}")
+
+    # Relational DB fallback (retains permanent history beyond Redis 7-day TTL)
+    try:
+        from sqlalchemy import desc, select
+        from app.auth.database import ChatMessageRecord, get_db_session
+
+        async with get_db_session() as db:
+            stmt = (
+                select(ChatMessageRecord)
+                .where(ChatMessageRecord.session_id == session_id, ChatMessageRecord.user_id == user_id)
+                .order_by(desc(ChatMessageRecord.id))
+                .limit(limit)
+            )
+            rows = list(reversed((await db.scalars(stmt)).all()))
+            return [
+                {
+                    "role": r.role,
+                    "content": r.content,
+                    "timestamp": r.created_at.timestamp() if r.created_at else time.time(),
+                    "sources": r.sources_json or [],
+                    "confidence": r.confidence,
+                    "cached": r.cached,
+                    "route": r.route,
+                    "latency_ms": r.latency_ms,
+                }
+                for r in rows
+            ]
+    except Exception as exc:
+        logger.debug(f"DB fallback for session history unavailable ({exc})")
         return []
 
 async def list_user_sessions(user_id: str, limit: int = 20) -> List[Dict[str, Any]]:
@@ -159,24 +268,46 @@ async def list_user_sessions(user_id: str, limit: int = 20) -> List[Dict[str, An
         redis = await get_redis_client()
         user_sessions_key = f"user_sessions:{user_id}"
         session_ids = await redis.zrevrange(user_sessions_key, 0, limit - 1)
-        if not session_ids:
-            return []
-            
-        sessions = []
-        for sid_bytes in session_ids:
-            sid = sid_bytes.decode("utf-8") if isinstance(sid_bytes, bytes) else str(sid_bytes)
-            meta_key = f"session:{user_id}:{sid}:meta"
-            raw_meta = await redis.get(meta_key)
-            if raw_meta:
-                try:
-                    sessions.append(json.loads(raw_meta))
-                except Exception:
+        if session_ids:
+            sessions = []
+            for sid_bytes in session_ids:
+                sid = sid_bytes.decode("utf-8") if isinstance(sid_bytes, bytes) else str(sid_bytes)
+                meta_key = f"session:{user_id}:{sid}:meta"
+                raw_meta = await redis.get(meta_key)
+                if raw_meta:
+                    try:
+                        sessions.append(json.loads(raw_meta))
+                    except Exception:
+                        sessions.append({"session_id": sid, "updated_at": time.time(), "last_preview": "Chat Session"})
+                else:
                     sessions.append({"session_id": sid, "updated_at": time.time(), "last_preview": "Chat Session"})
-            else:
-                sessions.append({"session_id": sid, "updated_at": time.time(), "last_preview": "Chat Session"})
-        return sessions
+            return sessions
     except Exception as e:
         logger.warning(f"Failed to list user sessions from Redis: {e}")
+
+    try:
+        from sqlalchemy import desc, select
+        from app.auth.database import ChatSessionRecord, get_db_session
+
+        async with get_db_session() as db:
+            stmt = (
+                select(ChatSessionRecord)
+                .where(ChatSessionRecord.user_id == user_id)
+                .order_by(desc(ChatSessionRecord.updated_at))
+                .limit(limit)
+            )
+            rows = (await db.scalars(stmt)).all()
+            return [
+                {
+                    "session_id": r.id,
+                    "user_id": r.user_id,
+                    "updated_at": r.updated_at.timestamp() if r.updated_at else time.time(),
+                    "last_preview": r.last_preview or "Chat Session",
+                }
+                for r in rows
+            ]
+    except Exception as exc:
+        logger.debug(f"DB fallback for user sessions unavailable ({exc})")
         return []
 
 async def list_all_sessions(limit: int = 50) -> List[Dict[str, Any]]:
@@ -191,28 +322,53 @@ async def list_all_sessions(limit: int = 50) -> List[Dict[str, Any]]:
                 user_sess = await list_user_sessions(uid, limit=10)
                 sessions.extend(user_sess)
             sessions.sort(key=lambda x: x.get("updated_at", 0), reverse=True)
-            return sessions[:limit]
-            
-        sessions = []
-        for entry_bytes in entries:
-            entry_str = entry_bytes.decode("utf-8") if isinstance(entry_bytes, bytes) else str(entry_bytes)
-            if ":" in entry_str:
-                uid, sid = entry_str.split(":", 1)
-                meta_key = f"session:{uid}:{sid}:meta"
-                raw_meta = await redis.get(meta_key)
-                if raw_meta:
-                    try:
-                        sessions.append(json.loads(raw_meta))
-                    except Exception:
+            if sessions:
+                return sessions[:limit]
+        else:
+            sessions = []
+            for entry_bytes in entries:
+                entry_str = entry_bytes.decode("utf-8") if isinstance(entry_bytes, bytes) else str(entry_bytes)
+                if ":" in entry_str:
+                    uid, sid = entry_str.split(":", 1)
+                    meta_key = f"session:{uid}:{sid}:meta"
+                    raw_meta = await redis.get(meta_key)
+                    if raw_meta:
+                        try:
+                            sessions.append(json.loads(raw_meta))
+                        except Exception:
+                            sessions.append({"session_id": sid, "user_id": uid, "updated_at": time.time(), "last_preview": "Chat Session"})
+                    else:
                         sessions.append({"session_id": sid, "user_id": uid, "updated_at": time.time(), "last_preview": "Chat Session"})
-                else:
-                    sessions.append({"session_id": sid, "user_id": uid, "updated_at": time.time(), "last_preview": "Chat Session"})
-        return sessions
+            if sessions:
+                return sessions
     except Exception as e:
         logger.warning(f"Failed to list all sessions from Redis: {e}")
+
+    try:
+        from sqlalchemy import desc, select
+        from app.auth.database import ChatSessionRecord, get_db_session
+
+        async with get_db_session() as db:
+            rows = (
+                await db.scalars(
+                    select(ChatSessionRecord).order_by(desc(ChatSessionRecord.updated_at)).limit(limit)
+                )
+            ).all()
+            return [
+                {
+                    "session_id": r.id,
+                    "user_id": r.user_id,
+                    "updated_at": r.updated_at.timestamp() if r.updated_at else time.time(),
+                    "last_preview": r.last_preview or "Chat Session",
+                }
+                for r in rows
+            ]
+    except Exception as exc:
+        logger.debug(f"DB fallback for all sessions unavailable ({exc})")
         return []
 
 async def delete_session(user_id: str, session_id: str) -> bool:
+    deleted = False
     try:
         redis = await get_redis_client()
         key = f"session:{user_id}:{session_id}:messages"
@@ -226,7 +382,29 @@ async def delete_session(user_id: str, session_id: str) -> bool:
         await redis.zrem(user_sessions_key, session_id)
         await redis.zrem("all_sessions", f"{user_id}:{session_id}")
         logger.info(f"Deleted session {session_id} for user {user_id}")
-        return True
+        deleted = True
     except Exception as e:
-        logger.warning(f"Failed to delete session {session_id}: {e}")
-        return False
+        logger.warning(f"Failed to delete session {session_id} from Redis: {e}")
+
+    try:
+        from sqlalchemy import delete
+        from app.auth.database import ChatMessageRecord, ChatSessionRecord, get_db_session
+
+        async with get_db_session() as db:
+            await db.execute(
+                delete(ChatMessageRecord).where(
+                    ChatMessageRecord.session_id == session_id,
+                    ChatMessageRecord.user_id == user_id,
+                )
+            )
+            await db.execute(
+                delete(ChatSessionRecord).where(
+                    ChatSessionRecord.id == session_id,
+                    ChatSessionRecord.user_id == user_id,
+                )
+            )
+            deleted = True
+    except Exception as exc:
+        logger.debug(f"DB session delete skipped ({exc})")
+
+    return deleted

@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     
     # Redis & Queue Config
     REDIS_URL: str = "redis://redis:6379/0"
+
+    # Relational Database Config (PostgreSQL in Docker/Prod, SQLite fallback locally)
+    DATABASE_URL: str = "sqlite+aiosqlite:///./data/copilot.db"
     
     # Cohere API Config (for Document Ranking and Relevance Grading)
     COHERE_API_KEY: str = ""

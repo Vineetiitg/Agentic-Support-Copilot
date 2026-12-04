@@ -44,3 +44,7 @@ tavily-python>=0.5.0
 
 filelock>=3.13.0
 pytest-cov>=5.0.0
+
+sqlalchemy>=2.0.0
+asyncpg>=0.29.0
+aiosqlite>=0.20.0

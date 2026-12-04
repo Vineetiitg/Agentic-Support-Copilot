@@ -19,6 +19,11 @@ class ChatResponse(BaseModel):
     sources: list[SourceCitation] = []
     confidence: float = 0.0
     session_id: str = "default"
+    cached: bool = False
+    route: str | None = None
+    latency_ms: float | None = None
+    cross_encoder_score: float | None = None
+    similarity: float | None = None
 
 class IngestionRequest(BaseModel):
     data_dir: str = "data/docs"

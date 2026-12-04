@@ -28,6 +28,14 @@ app = FastAPI(title=settings.PROJECT_NAME)
 
 @app.on_event("startup")
 async def startup_initialization():
+    # 0. Initialize relational database tables & default users (PostgreSQL / SQLite fallback)
+    try:
+        from app.auth.database import init_db
+        await init_db(seed_users=True)
+        logger.info("STARTUP: Relational database initialized.")
+    except Exception as e:
+        logger.warning(f"Startup relational database initialization skipped: {e}")
+
     # 1. Auto-ingest documentation on startup if registry is empty
     try:
         from app.engine.document_registry import load_registry

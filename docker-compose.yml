@@ -1,4 +1,21 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:-copilot}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-copilot}
+      - POSTGRES_DB=${POSTGRES_DB:-copilot}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_storage:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-copilot} -d ${POSTGRES_DB:-copilot}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: always
+
   qdrant:
     image: qdrant/qdrant:latest
     ports:
@@ -19,15 +36,22 @@ services:
       - ./datasets:/app/datasets
       - ./data:/app/data
       - ./reports:/app/reports
+      - huggingface_cache:/root/.cache/huggingface
     env_file:
       - .env
     environment:
       - QDRANT_URL=http://qdrant:6333
       - REDIS_URL=redis://redis:6379/0
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-copilot}:${POSTGRES_PASSWORD:-copilot}@postgres:5432/${POSTGRES_DB:-copilot}
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+      - HF_HOME=/root/.cache/huggingface
     depends_on:
-      - qdrant
-      - redis
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+      redis:
+        condition: service_started
     restart: always
 
   redis:
@@ -49,15 +73,22 @@ services:
       - ./datasets:/app/datasets
       - ./data:/app/data
       - ./reports:/app/reports
+      - huggingface_cache:/root/.cache/huggingface
     env_file:
       - .env
     environment:
       - QDRANT_URL=http://qdrant:6333
       - REDIS_URL=redis://redis:6379/0
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-copilot}:${POSTGRES_PASSWORD:-copilot}@postgres:5432/${POSTGRES_DB:-copilot}
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+      - HF_HOME=/root/.cache/huggingface
     depends_on:
-      - qdrant
-      - redis
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+      redis:
+        condition: service_started
     restart: always
 
   frontend:
@@ -88,7 +119,9 @@ services:
       - frontend
 
 volumes:
+  postgres_storage:
   qdrant_storage:
   redis_storage:
   caddy_data:
   caddy_config:
+  huggingface_cache:

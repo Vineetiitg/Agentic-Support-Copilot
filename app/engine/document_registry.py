@@ -59,3 +59,30 @@ def upsert_record(
             ingested_at=datetime.now(timezone.utc).isoformat(),
         )
     )
+
+
+async def sync_registry_to_db(registry: dict[str, dict]) -> None:
+    """Persist the local document registry into the relational documents table."""
+    from sqlalchemy import select
+    from app.auth.database import DocumentRecordDB, get_db_session
+
+    async with get_db_session() as db:
+        for doc_id, rec in registry.items():
+            existing = await db.scalar(select(DocumentRecordDB).where(DocumentRecordDB.doc_id == doc_id))
+            if existing is None:
+                db.add(
+                    DocumentRecordDB(
+                        doc_id=doc_id,
+                        source=rec["source"],
+                        source_path=rec["source_path"],
+                        content_hash=rec["content_hash"],
+                        chunk_count=int(rec["chunk_count"]),
+                        ingested_at=rec["ingested_at"],
+                    )
+                )
+            else:
+                existing.source = rec["source"]
+                existing.source_path = rec["source_path"]
+                existing.content_hash = rec["content_hash"]
+                existing.chunk_count = int(rec["chunk_count"])
+                existing.ingested_at = rec["ingested_at"]

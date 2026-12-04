@@ -1,4 +1,6 @@
 import asyncio
+import json
+import time
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 
@@ -18,6 +20,7 @@ from app.models.schemas import ChatRequest, ChatResponse, FeedbackRequest
 from app.observability.metrics import RequestMetrics, log_request_metrics, timed_stage
 from guardrails import Guard
 from app.services.chat_service import check_cache, prepare_chat_context, save_exchange
+from app.services.feedback_service import record_feedback
 
 router = APIRouter()
 rag_agent = compile_workflow()
@@ -25,6 +28,7 @@ input_guard = Guard().use(DetectPromptInjection, on_fail="exception")
 
 @router.post("/chat", response_model=ChatResponse)
 async def chat_endpoint(request: ChatRequest, http_request: Request, user: UserContext = Depends(resolve_user_optional)):
+    t_start = time.perf_counter()
     metrics = RequestMetrics()
     await async_enforce_rate_limit(http_request.client.host if http_request.client else user.user_id)
     validate_query(request.query)
@@ -45,9 +49,31 @@ async def chat_endpoint(request: ChatRequest, http_request: Request, user: UserC
 
     cached = await check_cache(standalone_query)
     if cached:
+        latency_ms = round((time.perf_counter() - t_start) * 1000.0, 1)
         log_request_metrics(metrics, route="/chat (cache hit)", sources=len(cached.get("sources", [])), model="semantic_cache")
-        await save_exchange(user.user_id, session_id, request.query, cached["answer"], cached.get("sources", []), cached.get("confidence", 0.99))
-        return ChatResponse(query=request.query, answer=cached["answer"], sources=cached.get("sources", []), confidence=cached.get("confidence", 0.99), session_id=session_id)
+        await save_exchange(
+            user.user_id,
+            session_id,
+            request.query,
+            cached["answer"],
+            cached.get("sources", []),
+            cached.get("confidence", 0.99),
+            cached=True,
+            route="semantic_cache",
+            latency_ms=latency_ms,
+        )
+        return ChatResponse(
+            query=request.query,
+            answer=cached["answer"],
+            sources=cached.get("sources", []),
+            confidence=cached.get("confidence", 0.99),
+            session_id=session_id,
+            cached=True,
+            route="semantic_cache",
+            latency_ms=latency_ms,
+            cross_encoder_score=cached.get("cross_encoder_score"),
+            similarity=cached.get("similarity"),
+        )
 
     enable_web_search = request.enable_web_search if request.enable_web_search is not None else settings.ENABLE_WEB_SEARCH
     initial_state = {
@@ -70,26 +96,62 @@ async def chat_endpoint(request: ChatRequest, http_request: Request, user: UserC
             )
             sources = []
             confidence = 0.0
+            route_name = "guardrail_refusal"
         else:
             answer = redact_sensitive_data(final_state.get("generation", "Unable to compile answer."))
             sources = final_state.get("sources", [])
             confidence = final_state.get("confidence_score", 0.0)
+            if not sources:
+                route_name = "guardrail_refusal"
+            elif final_state.get("optimistic_route"):
+                route_name = "langgraph_optimistic"
+            else:
+                route_name = "langgraph_verified"
         
+        latency_ms = round((time.perf_counter() - t_start) * 1000.0, 1)
         if answer:
-            await save_exchange(user.user_id, session_id, request.query, answer, sources, confidence)
+            await save_exchange(
+                user.user_id,
+                session_id,
+                request.query,
+                answer,
+                sources,
+                confidence,
+                cached=False,
+                route=route_name,
+                latency_ms=latency_ms,
+            )
     except Exception as e:
         raise CopilotError(str(e), status_code=500)
 
     log_request_metrics(metrics, route="/chat", sources=len(sources), model=settings.LLM_MODEL)
-    return ChatResponse(query=request.query, answer=answer, sources=sources, confidence=confidence, session_id=session_id)
+    return ChatResponse(
+        query=request.query,
+        answer=answer,
+        sources=sources,
+        confidence=confidence,
+        session_id=session_id,
+        cached=False,
+        route=route_name,
+        latency_ms=latency_ms,
+    )
 
 @router.post("/chat/feedback")
 async def chat_feedback_endpoint(request: FeedbackRequest, user: UserContext = Depends(resolve_user)):
+    saved = await record_feedback(
+        user_id=user.user_id,
+        query=request.query,
+        answer=request.answer,
+        is_positive=request.is_positive,
+        comments=request.comments,
+    )
     logger.info("Feedback received", extra={"feedback": request.dict(), "user": user.user_id})
-    return {"status": "ok", "message": "Feedback recorded."}
+    return {"status": "ok", "message": "Feedback recorded.", "feedback": saved}
 
 @router.post("/chat/stream")
 async def chat_stream_endpoint(request: ChatRequest, http_request: Request, user: UserContext = Depends(resolve_user_optional)):
+    t_start = time.perf_counter()
+    include_meta = http_request.headers.get("X-Include-Meta") == "1"
     await async_enforce_rate_limit(http_request.client.host if http_request.client else user.user_id)
     validate_query(request.query)
     if settings.ENABLE_GUARDRAILS:
@@ -114,6 +176,17 @@ async def chat_stream_endpoint(request: ChatRequest, http_request: Request, user
             if cached:
                 log_request_metrics(metrics, route="/chat/stream (cache hit)", sources=len(cached.get("sources", [])), model="semantic_cache")
                 yield cached["answer"]
+                if include_meta:
+                    meta_payload = {
+                        "cached": True,
+                        "route": "semantic_cache",
+                        "confidence": cached.get("confidence", 0.99),
+                        "latency_ms": round((time.perf_counter() - t_start) * 1000.0, 1),
+                        "cross_encoder_score": cached.get("cross_encoder_score"),
+                        "similarity": cached.get("similarity"),
+                        "sources": cached.get("sources", []),
+                    }
+                    yield f"\n__COPILOT_META__{json.dumps(meta_payload)}"
                 asyncio.create_task(save_exchange(user.user_id, session_id, request.query, cached["answer"], cached.get("sources", []), cached.get("confidence", 0.99)))
                 return
 
@@ -127,8 +200,11 @@ async def chat_stream_endpoint(request: ChatRequest, http_request: Request, user
                 "enable_web_search": enable_web_search,
             }
             documents = []
-            sources_text = ""
+            sources_list = []
             grounded_result = "yes"
+            optimistic_used = False
+            run_count = 1
+            confidence_score = 0.95
             has_streamed_tokens = False
             streamed_text = ""
 
@@ -160,14 +236,20 @@ async def chat_stream_endpoint(request: ChatRequest, http_request: Request, user
                                 documents = []
                                 for d in docs_raw:
                                     if hasattr(d, "page_content"):
-                                        doc_dict = {"source": d.metadata.get("source", "Unknown"), "snippet": d.page_content}
+                                        doc_dict = {"source": d.metadata.get("source", "Unknown"), "snippet": d.page_content[:250]}
                                         documents.append(doc_dict)
                                     elif isinstance(d, dict):
                                         documents.append(d)
-                            if "sources" in output:
-                                sources_text = output["sources"]
+                            if "sources" in output and isinstance(output["sources"], list):
+                                sources_list = output["sources"]
                             if "grounded" in output:
                                 grounded_result = output["grounded"]
+                            if "optimistic_route" in output and output["optimistic_route"] is not None:
+                                optimistic_used = bool(output["optimistic_route"])
+                            if "run_count" in output and output["run_count"]:
+                                run_count = int(output["run_count"])
+                            if "confidence_score" in output and output["confidence_score"] is not None:
+                                confidence_score = float(output["confidence_score"])
 
             if not has_streamed_tokens:
                 if not documents:
@@ -175,6 +257,15 @@ async def chat_stream_endpoint(request: ChatRequest, http_request: Request, user
                 else:
                     fallback_msg = "I am sorry, I could not generate a response based on the available documentation."
                 yield fallback_msg
+                if include_meta:
+                    meta_payload = {
+                        "cached": False,
+                        "route": "guardrail_refusal",
+                        "confidence": 0.0,
+                        "latency_ms": round((time.perf_counter() - t_start) * 1000.0, 1),
+                        "sources": [],
+                    }
+                    yield f"\n__COPILOT_META__{json.dumps(meta_payload)}"
                 asyncio.create_task(save_exchange(user.user_id, session_id, request.query, fallback_msg, [], 0.0))
                 return
 
@@ -185,14 +276,57 @@ async def chat_stream_endpoint(request: ChatRequest, http_request: Request, user
                     "Please reach out to our technical support team for assistance."
                 )
                 yield fallback_msg
+                if include_meta:
+                    meta_payload = {
+                        "cached": False,
+                        "route": "guardrail_refusal",
+                        "confidence": 0.0,
+                        "latency_ms": round((time.perf_counter() - t_start) * 1000.0, 1),
+                        "sources": [],
+                    }
+                    yield f"\n__COPILOT_META__{json.dumps(meta_payload)}"
                 asyncio.create_task(save_exchange(user.user_id, session_id, request.query, fallback_msg, [], 0.0))
                 return
 
+            final_sources = sources_list if sources_list else documents
+            if not final_sources:
+                route_name = "guardrail_refusal"
+                final_conf = 0.0
+            elif optimistic_used:
+                route_name = "langgraph_optimistic"
+                final_conf = confidence_score
+            else:
+                route_name = "langgraph_verified"
+                final_conf = confidence_score
+
             if has_streamed_tokens and str(grounded_result).lower() != "no":
                 redacted_text = redact_sensitive_data(streamed_text)
-                asyncio.create_task(save_exchange(user.user_id, session_id, request.query, redacted_text, documents, 0.98))
+                stream_latency_ms = round((time.perf_counter() - t_start) * 1000.0, 1)
+                asyncio.create_task(
+                    save_exchange(
+                        user.user_id,
+                        session_id,
+                        request.query,
+                        redacted_text,
+                        final_sources,
+                        final_conf,
+                        cached=False,
+                        route=route_name,
+                        latency_ms=stream_latency_ms,
+                    )
+                )
+                if include_meta:
+                    meta_payload = {
+                        "cached": False,
+                        "route": route_name,
+                        "confidence": final_conf,
+                        "latency_ms": stream_latency_ms,
+                        "retries": run_count,
+                        "sources": final_sources,
+                    }
+                    yield f"\n__COPILOT_META__{json.dumps(meta_payload)}"
                 
-            log_request_metrics(metrics, route="/chat/stream", sources=len(documents), model=settings.LLM_MODEL)
+            log_request_metrics(metrics, route="/chat/stream", sources=len(final_sources), model=settings.LLM_MODEL)
         except Exception as exc:
             logger.error(f"Streaming error: {exc}", exc_info=True)
             if "429" in str(exc) or "Rate limit" in str(exc) or "free-models-per-day" in str(exc):

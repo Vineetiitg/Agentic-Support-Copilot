@@ -53,9 +53,29 @@ async def check_cache(query: str):
     """Check semantic cache for a matching answer."""
     return await get_cached_answer(query)
 
-async def save_exchange(user_id: str, session_id: str, query: str, answer: str, sources: list, confidence: float):
+async def save_exchange(
+    user_id: str,
+    session_id: str,
+    query: str,
+    answer: str,
+    sources: list,
+    confidence: float,
+    cached: bool = False,
+    route: str | None = None,
+    latency_ms: float | None = None,
+):
     """Persist both sides of the conversation and cache the answer."""
     if sources:
         await set_cached_answer(query, answer, sources, confidence)
     await add_session_message(user_id, session_id, "user", query)
-    await add_session_message(user_id, session_id, "assistant", answer, sources, confidence)
+    await add_session_message(
+        user_id,
+        session_id,
+        "assistant",
+        answer,
+        sources,
+        confidence,
+        cached=cached,
+        route=route,
+        latency_ms=latency_ms,
+    )
