@@ -73,7 +73,6 @@ services:
       - ./datasets:/app/datasets
       - ./data:/app/data
       - ./reports:/app/reports
-      - huggingface_cache:/root/.cache/huggingface
     env_file:
       - .env
     environment:
@@ -81,7 +80,6 @@ services:
       - REDIS_URL=redis://redis:6379/0
       - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-copilot}:${POSTGRES_PASSWORD:-copilot}@postgres:5432/${POSTGRES_DB:-copilot}
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
-      - HF_HOME=/root/.cache/huggingface
     depends_on:
       postgres:
         condition: service_healthy
