@@ -1,0 +1,71 @@
+%%{init: {
+  'theme': 'base',
+  'themeVariables': {
+    'primaryColor': '#ffffff',
+    'primaryTextColor': '#111111',
+    'primaryBorderColor': '#111111',
+    'lineColor': '#111111',
+    'secondaryColor': '#f4f4f5',
+    'tertiaryColor': '#fafafa',
+    'clusterBkg': '#fafafa',
+    'clusterBorder': '#52525b',
+    'fontFamily': 'Inter, Segoe UI, Arial, sans-serif',
+    'fontSize': '15px'
+  },
+  'flowchart': {
+    'curve': 'basis',
+    'nodeSpacing': 28,
+    'rankSpacing': 42,
+    'padding': 14
+  }
+}}%%
+flowchart LR
+    Edge["<b>Edge & Client UI</b><br/>Browser (SSE) → Caddy TLS (80/443)<br/>→ React + Nginx (/api/ → :8000)"]
+
+    Gateway["<b>FastAPI Gateway (:8000)</b><br/>JWT Auth • Rate Limit (30/min)<br/>Tier 1 Guardrails (OOD &lt;2ms, Injection)<br/>Speculative Prep (asyncio.gather)"]
+
+    subgraph DataLayer["Semantic Cache, Hybrid Search & Persistence"]
+        direction TB
+        Cache["<b>Dual-Tier Semantic Cache (Redis)</b><br/>1. Vector Scan (Cosine &gt;= 0.88)<br/>2. Tier B Cross-Encoder (bge-reranker-base)<br/>min(CE(q,c), CE(c,q)) &gt;= 0.75"]
+        Qdrant[("<b>Qdrant Hybrid DB (:6333)</b><br/>Dense: bge-small-en-v1.5<br/>Sparse: BM25 • RRF (k=60)")]
+        Persistence[("<b>PostgreSQL 16 + Redis + Arq</b><br/>Users • Sessions • Feedback • Evals<br/>Async Ingestion &amp; Eval Worker")]
+    end
+
+    subgraph LG["LangGraph Self-Correcting State Machine"]
+        direction LR
+        Retrieve["<b>retrieve</b><br/>Hybrid RRF Top-K<br/>(Max Sim &gt;= 0.88?)"]
+        Grade["<b>grade_documents (Tier 2)</b><br/>Cohere v3 / FlashRank<br/>Cutoff &gt;= 0.02"]
+        WebSearch["<b>web_search</b><br/>Tavily Fallback<br/>(0 Docs &amp; Tech Q)"]
+        Generate["<b>generate + Tier 3 Guardrails</b><br/>OpenRouter (Fast / Slow Retry)<br/>Presidio PII • [doc_id] Citations<br/>Zero-Source Refusal Gate"]
+        Evaluate["<b>evaluate_answer (Judge)</b><br/>LLM Groundedness Check<br/>Max 3 Retries → Safe Refusal"]
+        Final(["<b>Verified Response + Telemetry</b><br/>SSE Stream • CE Score • Latency"])
+
+        Retrieve -->|"Standard"| Grade
+        Grade -->|"0 Docs"| WebSearch
+        Retrieve -->|"Optimistic &gt;= 0.88"| Generate
+        Grade -->|"Relevant"| Generate
+        WebSearch --> Generate
+        Generate --> Evaluate
+        Evaluate -.->|"Not Grounded (&lt;3)"| Generate
+        Evaluate -->|"Grounded"| Final
+    end
+
+    Edge -->|"/api/chat"| Gateway
+    Gateway -->|"Query"| Cache
+    Gateway -->|"Speculative"| Qdrant
+    Gateway <-->|"Auth & History"| Persistence
+
+    Cache -->|"Cache HIT (~50ms, bypasses LLM)"| Final
+    Cache -->|"Cache MISS"| Retrieve
+    Qdrant <-.-> Retrieve
+    Persistence <-.->|"Save Exchange & Cache"| Final
+
+    classDef bwWhite fill:#ffffff,stroke:#111111,stroke-width:2px,color:#111111;
+    classDef bwLight fill:#f4f4f5,stroke:#111111,stroke-width:2px,color:#111111;
+    classDef bwMid fill:#e4e4e7,stroke:#111111,stroke-width:2px,color:#111111;
+    classDef bwDark fill:#18181b,stroke:#111111,stroke-width:2px,color:#ffffff;
+
+    class Edge,Retrieve,Grade,WebSearch bwWhite;
+    class Gateway,Cache,Generate,Evaluate bwLight;
+    class Qdrant,Persistence bwMid;
+    class Final bwDark;

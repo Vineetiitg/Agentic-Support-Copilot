@@ -5,9 +5,9 @@
 [![Live Demo on AWS EC2](https://img.shields.io/badge/Live%20Demo-AWS%20EC2-orange?logo=amazon-aws)](https://supportcopilot.me/)
 [![codecov](https://codecov.io/gh/Vineetiitg/Agentic-Support-Copilot/graph/badge.svg)](https://codecov.io/gh/Vineetiitg/Agentic-Support-Copilot)
 
-**Agentic Support Copilot** is a high-precision technical support assistant engineered to resolve product documentation queries with verified per-sentence source citations and zero hallucinations.
+**Agentic Support Copilot** is a high-precision technical support assistant engineered to resolve product documentation queries with verified per-sentence `[doc_id]` source citations and self-correcting groundedness guardrails.
 
-Built with **LangGraph reflection loops**, **Qdrant hybrid retrieval**, **Cohere & FlashRank cross-encoder reranking**, and an **intent-isolated Redis semantic cache**, the copilot delivers sub-second responses for cached inquiries and offloads heavy background ingestion and evaluation tasks to **distributed Arq workers**.
+Built with **LangGraph reflection loops**, **Qdrant hybrid retrieval**, **Cohere & FlashRank cross-encoder reranking**, and a **dual-tier Redis semantic cache with bidirectional Cross-Encoder verification**, the copilot delivers sub-second responses for cached inquiries and offloads heavy background ingestion and evaluation tasks to **distributed Arq workers**.
 
 ## 🎬 Demo & Previews
 
@@ -41,8 +41,9 @@ Built with **LangGraph reflection loops**, **Qdrant hybrid retrieval**, **Cohere
 ## 🌟 Key Features
 
 - 🧠 **Speculative Retrieval:** Dynamically routes requests across specialized cutting-edge models!
-- ⚡ **Semantic Caching:** Sub-second cached responses dropping turnaround time to a blistering ~15ms with Negative Intent Guards!
-- 🛡️ **JWT Authentication:** Secure, rock-solid role-based access for admins and users.
+- ⚡ **Dual-Tier Semantic Caching:** Sub-second cached responses combining Redis cosine scan (`>= 0.88`) with a bidirectional **Cross-Encoder Precision Gate (`BAAI/bge-reranker-base`, `>= 0.75`)** to prevent semantic cache bleed!
+- 🛡️ **JWT Auth & PostgreSQL Persistence:** Async SQLAlchemy 2.0 (`asyncpg` / `aiosqlite` fallback) storing users (`/auth/register`), permanent chat sessions, thumbs-up/down feedback, document metadata, and RAGAS eval history, with 1-click Demo Admin login in the UI.
+- 📊 **Visible Engineering Telemetry:** Chat responses surface live route badges (`Semantic Cache Tier B`, `LangGraph Optimistic`, `Judge Verified`, `Guardrail Refusal`), Cross-Encoder scores, confidence, latency, and expandable `[doc_id]` source citations.
 - 🦸 **Hallucination Redaction & Self-Correction:** Self-RAG agent detects hallucinations, retries up to 3x in background, and immediately redacts ungrounded answers!
 - 🎯 **Hybrid Reranking:** Dense + Sparse embeddings supercharged by Cohere/FlashRank with 0.02 noise cutoff.
 - 🚀 **Async Background Workers:** Heavy ingestion tasks effortlessly offloaded to Redis Arq.
@@ -59,7 +60,7 @@ app/
 ├── engine/           # RAG pipeline (retrieval, reranking, caching, memory)
 ├── graph/            # LangGraph agentic workflow
 ├── guardrails/       # Input validation and output safety
-├── auth/             # JWT auth with SQLite user store
+├── auth/             # Async PostgreSQL/SQLite ORM, JWT auth & user store
 ├── core/             # Config, logging, LLM factory, dependencies
 └── observability/    # Prometheus metrics and monitoring
 tests/                # Unit, integration, and evaluation tests
@@ -73,6 +74,7 @@ frontend/             # React frontend (Vite + Tailwind + Zustand) 🎨
 ![LangGraph](https://img.shields.io/badge/LangGraph-Self--RAG-orange?logo=langchain)
 ![Qdrant](https://img.shields.io/badge/Qdrant-Vector%20DB-red?logo=qdrant)
 ![Redis](https://img.shields.io/badge/Redis-Session%20%26%20Cache-DC382D?logo=redis)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql)
 ![React](https://img.shields.io/badge/React-18.2-61DAFB?logo=react)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker)
 ![Guardrails](https://img.shields.io/badge/Guardrails%20AI-Security-green)
@@ -81,11 +83,18 @@ frontend/             # React frontend (Vite + Tailwind + Zustand) 🎨
 
 ---
 
-## 🕸️ LangGraph Architecture
+## 🏗️ System Architecture
 
 <div align="center">
-  <img src="./langgraph_architecture.png" alt="LangGraph Architecture Flow" width="280">
-  <p><em>LangGraph State Graph: Speculative retrieval, cross-encoder reranking, and self-correcting hallucination loops.</em></p>
+  <img src="./docs/images/system_architecture_mermaid.png" alt="Agentic Support Copilot Production System Architecture" width="95%">
+  <p><em>End-to-End Multi-Container Production Architecture: Caddy TLS, React/Nginx, FastAPI Gateway, Dual-Tier Cross-Encoder Semantic Cache, Qdrant Hybrid Search, PostgreSQL 16 Persistence, LangGraph Self-Correcting RAG, and Arq Background Workers. (<a href="./docs/images/system_architecture.mmd">Mermaid Source</a>)</em></p>
+</div>
+
+## 🕸️ LangGraph State Machine
+
+<div align="center">
+  <img src="./langgraph_architecture.png" alt="LangGraph Architecture Flow" width="460">
+  <p><em>LangGraph State Graph: Optimistic routing, cross-encoder reranking, Tavily web-search fallback, and self-correcting groundedness loops.</em></p>
 </div>
 
 ---
@@ -94,9 +103,10 @@ frontend/             # React frontend (Vite + Tailwind + Zustand) 🎨
 
 1. ⚡ **Speculative Retrieval with Similarity-Based Routing:**
    - Routes requests dynamically across specialized models: fast path (`google/gemini-2.0-flash-lite-preview-02-05`), default reasoning (`deepseek/deepseek-v4-flash`), and complex problem solving (`deepseek/deepseek-r1`) via OpenRouter / AICredits.
-2. 🧠 **Redis Pre-Warmed Vector Cache with Negative Intent Guard:**
-   - Features semantic caching that returns instant answers for common FAQs (**Sub-second cached responses via semantic similarity matching**, dropping turnaround from ~1,850ms to ~15–60ms 🚀).
-   - **Negative Intent Guard:** Eliminates "semantic cache bleed" by checking entity/intent tokens (e.g. `mp4`, `oauth2`, `500`), preventing false-positive cache hits on unsupported formats or negative constraints.
+2. 🧠 **Dual-Tier Redis Semantic Cache (Vector Scan + Bidirectional Cross-Encoder):**
+   - Pre-warms common FAQs from `datasets/golden_qa.csv` into Redis for fast cache lookups (`~50 ms` on cache hits vs. `~1,850 ms+` full RAG).
+   - **Tier A (Vector Candidate Scan):** Filters cached queries with cosine similarity `>= 0.88`.
+   - **Tier B (Bidirectional Cross-Encoder Precision Gate):** Evaluates `min(CE(q, c), CE(c, q)) >= 0.75` using `BAAI/bge-reranker-base` off the event loop (`asyncio.to_thread`), rejecting asymmetric semantic cache bleed (e.g., *MP4* vs. general upload formats, *Error 500* vs. *Error 404*).
    - Manages multi-turn conversation memory with coreference resolution for flawless dialogue flow.
 3. 🎯 **Cohere & FlashRank Hybrid Reranking:**
    - Combines dense (`BAAI/bge-small-en-v1.5`) and sparse (`Qdrant/bm25`) embeddings with automatic reranking via **Cohere ClientV2** or local CPU-only **FlashRank**.
@@ -113,6 +123,9 @@ frontend/             # React frontend (Vite + Tailwind + Zustand) 🎨
    - **Tier 3 (Post-Generation Output Guardrail & PII Scrubbing):** Integrates **Microsoft Presidio** NLP anonymization alongside deterministic credential/secret scrubbing (`sk-...`, Bearer tokens, passwords).
    - **Refusal Citation Zeroing:** Automatically sets `sources = []` and strips citation tags on refusal generations to eliminate fake citations in the UI.
    - **Self-Correcting Hallucination Loop:** Evaluates groundedness via LLM-as-a-judge / NLI; retries up to 3 times in the background if ungrounded, and immediately redacts the response to a safe refusal message if max retries are reached.
+8. 🗄️ **PostgreSQL Relational Persistence & Live RAG Telemetry:**
+   - Runs **PostgreSQL 16** (`asyncpg`) in Docker Compose (with `sqlite+aiosqlite` local fallback for zero-setup dev/tests) to persist `users`, `chat_sessions`, `chat_messages`, `message_feedback`, `documents`, and `eval_runs` beyond Redis's 7-day TTL.
+   - Streams response metadata (`X-Include-Meta: 1`) to the React UI so visitors can inspect cache hits, Cross-Encoder scores, LangGraph routing paths, latency, confidence, and cited snippets live.
 
 ---
 
@@ -122,7 +135,7 @@ The copilot was evaluated against the full **55-question golden benchmark** (`da
 
 | Metric | Score | Target Standard | Assessment |
 | :--- | :---: | :---: | :--- |
-| **Faithfulness** | **0.8977** | > 0.80 | ✅ High factual grounding (zero hallucinations) |
+| **Faithfulness** | **0.8977** | > 0.80 | ✅ High factual grounding via Cite-to-Write + LLM-as-a-Judge |
 | **Context Recall** | **0.9773** | > 0.85 | ✅ Multi-topic queries retrieved via RRF |
 | **Answer Relevancy** | **0.8042** | > 0.75 | ✅ Direct, subject-anchored answers without filler |
 | **Answer Correctness** | **0.8029** | > 0.70 | ✅ Accurate alignment with golden ground truth |
@@ -135,12 +148,12 @@ The copilot was evaluated against the full **55-question golden benchmark** (`da
 
 ---
 
-## ☁️ Why Scenario B? (Lightweight & Cloud-Ready)
+## ☁️ CPU-Friendly & Cloud-Ready Deployment
 
-This project is masterfully engineered to remove heavy GPU, PyTorch, and Ollama dependencies:
-- **No Multi-GB Downloads:** Leverages API-based LLM inference, eliminating the need to host heavy weights locally.
-- **Lightweight CPU Embeddings:** Uses ONNX-based `FastEmbed` for high-speed local vector embeddings without PyTorch bloat!
-- **Free Tier Deployment Ready:** Small Docker image footprint (`~60% smaller`), easily deployable on hosting tiers like HuggingFace Spaces, Render, Railway, or Fly.io.
+This stack is engineered to run cleanly on standard CPU cloud instances (e.g., AWS EC2 `t3.medium`) with zero GPU requirement:
+- **API-Driven Generation:** Offloads heavy LLM generation and groundedness judging to OpenRouter, eliminating multi-GB GPU model hosting.
+- **CPU-Optimized Retrieval & Verification:** Uses ONNX-based `FastEmbed` (`BAAI/bge-small-en-v1.5`) + `FlashRank` alongside CPU-only PyTorch (`torch==2.2.2+cpu`) for `BAAI/bge-reranker-base` Tier B cache verification.
+- **Warm Container Cache:** `Dockerfile.backend` pre-bakes Cross-Encoder weights and persists Hugging Face / FastEmbed caches via Docker volumes (`huggingface_cache` and `./data`) for fast startup on AWS EC2.
 
 ---
 
@@ -309,7 +322,8 @@ make down        # Tear down cluster and free ports
 
 ## 🔐 Authentication & Guardrails
 
-- **JWT Authentication:** Protected endpoints require OAuth2 Bearer Tokens. Authenticate via `/auth/login` (default test accounts: `admin / admin123` and `user / user123`).
+- **JWT Authentication & Persistent Accounts:** Protected endpoints require OAuth2 Bearer Tokens via `/auth/login` or `/auth/register` backed by PostgreSQL/SQLite (`users` table, seeded demo accounts: `admin / admin123` and `user / user123`). The React login page comes pre-filled with 1-click Demo Admin access.
+- **Persistent Feedback & Eval Audit:** `/chat/feedback` persists ratings to `message_feedback`, queryable via `GET /admin/feedback`; background RAGAS benchmarks record historical runs via `GET /admin/eval/history`.
 - **Tier 1 Input Guardrails:** Fast `<2ms` regex inspection for prompt injections/out-of-domain queries, coupled with Llama Guard 3 classification and client rate limiting (30 req/min).
 - **Tier 2 Retrieval Guardrails:** Cross-Encoder hard noise cutoff (`0.02`) discarding irrelevant context chunks before prompt construction.
 - **Tier 3 Output Guardrails:** Microsoft Presidio NLP anonymization + regex credential scrubbers (API keys, tokens, passwords, emails, phones, SSNs) and programmatic refusal citation zeroing (`sources = []`).
