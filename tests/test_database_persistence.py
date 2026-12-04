@@ -37,7 +37,8 @@ def _build_auth_test_app() -> FastAPI:
 
 
 @pytest.mark.asyncio
-async def test_auth_login_register_and_me(isolated_db):
+async def test_auth_login_register_and_me(isolated_db, monkeypatch):
+    monkeypatch.setattr(settings, "AUTH_ENABLED", True)
     client = TestClient(_build_auth_test_app())
 
     # Seeded admin login
