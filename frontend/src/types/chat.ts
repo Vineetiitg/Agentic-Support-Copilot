@@ -3,6 +3,12 @@ export interface ChatMessage {
   content: string
   sources?: SourceCitation[]
   confidence?: number
+  cached?: boolean
+  route?: string
+  latency_ms?: number
+  cross_encoder_score?: number
+  similarity?: number
+  retries?: number
   isStreaming?: boolean
 }
 

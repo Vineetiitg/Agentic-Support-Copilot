@@ -46,14 +46,37 @@ export default function ChatPage() {
             <p className="text-slate-400 max-w-md">
               Ask any question about our product documentation. I'll find the most relevant answer with source citations.
             </p>
-            <div className="flex flex-wrap gap-2 mt-6 justify-center">
-              {['How do I reset my password?', 'What file formats are supported?', 'How do I contact support?'].map((q) => (
+            <p className="text-xs uppercase tracking-wider text-slate-500 mt-6 mb-3 font-medium">
+              Try these prompts to test the pipeline
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-w-2xl w-full">
+              {[
+                {
+                  tag: 'Hybrid Search + RRF',
+                  query: 'How do I reset my password and what does Error Code 404 mean?',
+                },
+                {
+                  tag: 'Tier B Cache Bleed Guard',
+                  query: 'Can I upload MP4 videos?',
+                },
+                {
+                  tag: 'Grounded Citations',
+                  query: 'What file formats are supported for upload?',
+                },
+                {
+                  tag: '3-Tier OOD Guardrail',
+                  query: 'Give me a chocolate cake recipe',
+                },
+              ].map((item) => (
                 <button
-                  key={q}
-                  onClick={() => sendMessage(q)}
-                  className="px-3 py-2 text-sm rounded-lg border border-white/10 text-slate-400 hover:text-slate-200 hover:border-purple-500/30 hover:bg-purple-500/5 transition-all"
+                  key={item.query}
+                  onClick={() => sendMessage(item.query)}
+                  className="text-left px-3.5 py-2.5 rounded-xl border border-white/10 bg-white/[0.02] text-slate-300 hover:text-white hover:border-purple-500/40 hover:bg-purple-500/10 transition-all"
                 >
-                  {q}
+                  <span className="block text-[10px] uppercase tracking-wider font-semibold text-purple-400 mb-0.5">
+                    {item.tag}
+                  </span>
+                  <span className="text-xs text-slate-300">{item.query}</span>
                 </button>
               ))}
             </div>
@@ -61,7 +84,11 @@ export default function ChatPage() {
         ) : (
           <div className="py-4">
             {messages.map((msg, i) => (
-              <ChatMessage key={i} message={msg} />
+              <ChatMessage
+                key={i}
+                message={msg}
+                previousQuery={i > 0 && messages[i - 1]?.role === 'user' ? messages[i - 1].content : ''}
+              />
             ))}
             <div ref={bottomRef} />
           </div>

@@ -27,6 +27,7 @@ export function useChat(sessionId: string) {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'X-Include-Meta': '1',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
@@ -50,6 +51,8 @@ export function useChat(sessionId: string) {
       const reader = response.body?.getReader()
       const decoder = new TextDecoder()
       let fullText = ''
+      const META_MARKER = '\n__COPILOT_META__'
+      let parsedMeta: Partial<ChatMessage> = {}
 
       if (reader) {
         while (true) {
@@ -57,23 +60,53 @@ export function useChat(sessionId: string) {
           if (done) break
           const chunk = decoder.decode(value, { stream: true })
           fullText += chunk
+
+          const metaIdx = fullText.indexOf(META_MARKER)
+          let visibleText = metaIdx >= 0 ? fullText.slice(0, metaIdx) : fullText
+          if (metaIdx < 0) {
+            // Avoid briefly flashing a partial marker if split across chunks
+            for (let len = META_MARKER.length - 1; len > 0; len--) {
+              if (visibleText.endsWith(META_MARKER.slice(0, len))) {
+                visibleText = visibleText.slice(0, -len)
+                break
+              }
+            }
+          }
+
           setMessages((prev) => {
             const updated = [...prev]
             const last = updated[updated.length - 1]
             if (last.role === 'assistant') {
-              updated[updated.length - 1] = { ...last, content: fullText }
+              updated[updated.length - 1] = { ...last, content: visibleText }
             }
             return updated
           })
         }
       }
 
-      // Finalize the message
+      const metaIdx = fullText.indexOf(META_MARKER)
+      let finalContent = fullText
+      if (metaIdx >= 0) {
+        finalContent = fullText.slice(0, metaIdx)
+        const rawMeta = fullText.slice(metaIdx + META_MARKER.length).trim()
+        try {
+          parsedMeta = JSON.parse(rawMeta)
+        } catch {
+          // Ignore malformed trailer
+        }
+      }
+
+      // Finalize the message with visible telemetry
       setMessages((prev) => {
         const updated = [...prev]
         const last = updated[updated.length - 1]
         if (last.role === 'assistant') {
-          updated[updated.length - 1] = { ...last, isStreaming: false }
+          updated[updated.length - 1] = {
+            ...last,
+            content: finalContent,
+            ...parsedMeta,
+            isStreaming: false,
+          }
         }
         return updated
       })

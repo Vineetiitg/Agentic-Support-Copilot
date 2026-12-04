@@ -8,20 +8,19 @@ import { useAuthStore } from '@/stores/authStore'
 import { loginUser } from '@/api/auth'
 
 export default function LoginPage() {
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
+  const [username, setUsername] = useState('admin')
+  const [password, setPassword] = useState('admin123')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const login = useAuthStore((s) => s.login)
   const navigate = useNavigate()
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const performLogin = async (u: string, p: string) => {
     setError('')
     setLoading(true)
     try {
-      const data = await loginUser(username, password)
-      login(data.access_token, username, data.role)
+      const data = await loginUser(u, p)
+      login(data.access_token, u, data.role)
       navigate('/')
     } catch (err: any) {
       setError(err.response?.status === 401
@@ -31,6 +30,17 @@ export default function LoginPage() {
     } finally {
       setLoading(false)
     }
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    await performLogin(username, password)
+  }
+
+  const handleDemoAdminLogin = async () => {
+    setUsername('admin')
+    setPassword('admin123')
+    await performLogin('admin', 'admin123')
   }
 
   return (
@@ -71,12 +81,21 @@ export default function LoginPage() {
           </div>
           <Button type="submit" className="w-full" disabled={loading || !username || !password}>
             {loading ? <Loader2 size={16} className="mr-2 animate-spin" /> : <LogIn size={16} className="mr-2" />}
-            {loading ? 'Signing in...' : 'Sign In'}
+            {loading ? 'Signing in...' : 'Sign In as Demo Admin'}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full border-purple-500/30 text-purple-300 hover:bg-purple-500/10"
+            disabled={loading}
+            onClick={handleDemoAdminLogin}
+          >
+            1-Click Demo Admin Access
           </Button>
         </form>
 
-        <p className="text-center text-xs text-slate-500 mt-6">
-          Demo: admin/admin123 or user/user123
+        <p className="text-center text-xs text-slate-400 mt-6">
+          Pre-filled with Demo Admin credentials (<code className="text-purple-300">admin</code> / <code className="text-purple-300">admin123</code>) for instant RAG &amp; Admin evaluation
         </p>
       </Card>
     </div>
