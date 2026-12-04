@@ -11,3 +11,6 @@ data/document_registry.json
 .python/
 *.log
 fastembed_cache/
+data/fastembed_cache/
+data/flashrank_cache/
+data/copilot.db

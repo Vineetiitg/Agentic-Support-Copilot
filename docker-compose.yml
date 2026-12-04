@@ -25,6 +25,7 @@ services:
     restart: always
 
   backend:
+    image: support-copilot-backend:latest
     build: 
       context: .
       dockerfile: Dockerfile.backend
@@ -63,9 +64,8 @@ services:
     restart: always
 
   worker:
-    build: 
-      context: .
-      dockerfile: Dockerfile.backend
+    image: support-copilot-backend:latest
+    pull_policy: never
     command: arq app.worker.WorkerSettings
     volumes:
       - ./app:/app/app
