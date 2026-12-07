@@ -32,7 +32,7 @@ export default function ChatMessage({ message, previousQuery = '' }: Props) {
           ? ` • CE ${message.cross_encoder_score.toFixed(2)}`
           : ''
       return (
-        <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/25">
+        <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-yellow-400/20 text-yellow-300 border border-yellow-400/40">
           <Zap size={11} />
           Semantic Cache Hit (Tier B{ceLabel})
         </span>
@@ -41,7 +41,7 @@ export default function ChatMessage({ message, previousQuery = '' }: Props) {
 
     if (message.route === 'guardrail_refusal') {
       return (
-        <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/25">
+        <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-red-500/15 text-red-300 border border-red-500/30">
           <ShieldAlert size={11} />
           Guardrail • Safe Refusal (Zero Citations)
         </span>
@@ -50,7 +50,7 @@ export default function ChatMessage({ message, previousQuery = '' }: Props) {
 
     if (message.route === 'langgraph_optimistic') {
       return (
-        <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/25">
+        <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30">
           <Cpu size={11} />
           LangGraph • Optimistic Fast-Path
         </span>
@@ -60,7 +60,7 @@ export default function ChatMessage({ message, previousQuery = '' }: Props) {
     if (message.route === 'langgraph_verified') {
       const retryLabel = message.retries && message.retries > 1 ? ` • Retry #${message.retries}` : ''
       return (
-        <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/25">
+        <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-zinc-800 text-yellow-300 border border-yellow-400/30">
           <ShieldCheck size={11} />
           LangGraph • Judge Verified{retryLabel}
         </span>
@@ -84,7 +84,7 @@ export default function ChatMessage({ message, previousQuery = '' }: Props) {
     <div className={cn('flex gap-3 py-4', isUser ? 'flex-row-reverse' : 'flex-row')}>
       <div className={cn(
         'flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center',
-        isUser ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'
+        isUser ? 'bg-yellow-400 text-zinc-950' : 'bg-zinc-900 text-yellow-400 border border-zinc-700'
       )}>
         {isUser ? <User size={16} /> : <Bot size={16} />}
       </div>
@@ -92,13 +92,13 @@ export default function ChatMessage({ message, previousQuery = '' }: Props) {
       <div className={cn(
         'max-w-[78%] rounded-2xl px-4 py-3',
         isUser
-          ? 'bg-blue-600/20 border border-blue-500/20 text-slate-200'
-          : 'glass-card text-slate-300'
+          ? 'bg-yellow-400/10 border border-yellow-400/30 text-zinc-100'
+          : 'glass-card text-zinc-200'
       )}>
         {message.isStreaming && !message.content ? (
           <TypingIndicator />
         ) : (
-          <div className="prose prose-invert prose-sm max-w-none prose-p:my-1 prose-headings:text-slate-200 prose-code:text-purple-300 prose-code:bg-white/5 prose-code:px-1 prose-code:rounded">
+          <div className="prose prose-invert prose-sm max-w-none prose-p:my-1 prose-headings:text-zinc-100 prose-code:text-yellow-300 prose-code:bg-zinc-900 prose-code:px-1 prose-code:rounded">
             <ReactMarkdown remarkPlugins={[remarkGfm]}>
               {message.content}
             </ReactMarkdown>
@@ -106,7 +106,7 @@ export default function ChatMessage({ message, previousQuery = '' }: Props) {
         )}
 
         {showTelemetry && (
-          <div className="mt-2.5 pt-2 border-t border-white/10 space-y-2">
+          <div className="mt-2.5 pt-2 border-t border-zinc-800 space-y-2">
             <div className="flex flex-wrap items-center gap-1.5">
               {renderRouteBadge()}
 
@@ -116,7 +116,7 @@ export default function ChatMessage({ message, previousQuery = '' }: Props) {
                   message.confidence >= 0.8
                     ? 'bg-green-500/15 text-green-300 border-green-500/25'
                     : message.confidence >= 0.5
-                      ? 'bg-yellow-500/15 text-yellow-300 border-yellow-500/25'
+                      ? 'bg-yellow-400/15 text-yellow-300 border-yellow-400/25'
                       : 'bg-red-500/15 text-red-300 border-red-500/25'
                 )}>
                   Confidence: {(message.confidence * 100).toFixed(0)}%
@@ -124,7 +124,7 @@ export default function ChatMessage({ message, previousQuery = '' }: Props) {
               )}
 
               {latencyLabel && (
-                <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-slate-500/15 text-slate-300 border border-white/10">
+                <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-zinc-900 text-zinc-300 border border-zinc-700">
                   <Clock size={11} />
                   {latencyLabel}
                 </span>
@@ -134,7 +134,7 @@ export default function ChatMessage({ message, previousQuery = '' }: Props) {
                 <button
                   type="button"
                   onClick={() => setShowSources((prev) => !prev)}
-                  className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/25 hover:bg-blue-500/25 transition-colors"
+                  className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-zinc-900 text-yellow-300 border border-zinc-700 hover:border-yellow-400/50 transition-colors"
                 >
                   <FileText size={11} />
                   {message.sources!.length} {message.sources!.length === 1 ? 'Source' : 'Sources'}
@@ -148,12 +148,12 @@ export default function ChatMessage({ message, previousQuery = '' }: Props) {
                 {message.sources!.map((src, idx) => (
                   <div
                     key={idx}
-                    className="rounded-lg bg-black/25 border border-white/10 px-2.5 py-2 text-xs text-slate-400"
+                    className="rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-2 text-xs text-zinc-400"
                   >
-                    <div className="font-mono text-[11px] text-blue-300 mb-0.5">
+                    <div className="font-mono text-[11px] text-yellow-300 mb-0.5">
                       [{src.doc_id || src.source}]
                     </div>
-                    <div className="line-clamp-2 text-slate-400">{src.snippet}</div>
+                    <div className="line-clamp-2 text-zinc-400">{src.snippet}</div>
                   </div>
                 ))}
               </div>

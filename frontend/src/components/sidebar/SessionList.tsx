@@ -36,7 +36,7 @@ export default function SessionList({ activeSessionId, onSelectSession }: Props)
 
   if (!sessions?.length) {
     return (
-      <p className="text-xs text-slate-500 px-2 py-4 text-center">
+      <p className="text-xs text-zinc-500 px-2 py-4 text-center">
         No previous sessions
       </p>
     )
@@ -51,8 +51,8 @@ export default function SessionList({ activeSessionId, onSelectSession }: Props)
           className={cn(
             'group flex items-center gap-2 px-2 py-1.5 rounded-lg cursor-pointer text-sm transition-all',
             session.session_id === activeSessionId
-              ? 'bg-purple-500/10 text-purple-300'
-              : 'text-slate-400 hover:bg-white/5 hover:text-slate-300'
+              ? 'bg-yellow-400/15 text-yellow-300 border border-yellow-400/25'
+              : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200 border border-transparent'
           )}
         >
           <MessageSquare size={14} className="flex-shrink-0" />
@@ -61,7 +61,7 @@ export default function SessionList({ activeSessionId, onSelectSession }: Props)
           </span>
           <button
             onClick={(e) => handleDelete(e, session.session_id)}
-            className="opacity-0 group-hover:opacity-100 text-slate-500 hover:text-red-400 transition-opacity"
+            className="opacity-0 group-hover:opacity-100 text-zinc-500 hover:text-red-400 transition-opacity"
             title="Delete session"
           >
             <Trash2 size={12} />

@@ -5,7 +5,7 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        'glass-card p-6 transition-all duration-200 hover:border-purple-500/20',
+        'glass-card p-6 transition-all duration-200 hover:border-yellow-400/30',
         className
       )}
       {...props}
@@ -18,9 +18,9 @@ export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElemen
 }
 
 export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
-  return <h3 className={cn('text-lg font-semibold text-slate-100', className)} {...props} />
+  return <h3 className={cn('text-lg font-semibold text-zinc-100', className)} {...props} />
 }
 
 export function CardContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('text-slate-300', className)} {...props} />
+  return <div className={cn('text-zinc-300', className)} {...props} />
 }

@@ -53,23 +53,23 @@ export default function ChatInput({ onSend, onStop, isStreaming, disabled, webSe
   return (
     <div className="glass-card p-3">
       {/* Control bar with Web Search toggle */}
-      <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/5">
+      <div className="flex items-center justify-between pb-2 mb-2 border-b border-zinc-800">
         <button
           type="button"
           onClick={toggleSearch}
           className={cn(
             "flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-all duration-200 cursor-pointer",
             webSearch
-              ? "bg-purple-600/30 text-purple-300 border border-purple-500/50 shadow-sm shadow-purple-500/20"
-              : "bg-white/5 text-slate-400 hover:text-slate-300 border border-white/10 hover:bg-white/10"
+              ? "bg-yellow-400/15 text-yellow-300 border border-yellow-400/40"
+              : "bg-zinc-900 text-zinc-400 hover:text-zinc-200 border border-zinc-800 hover:bg-zinc-800"
           )}
           title={webSearch ? "Web Search Fallback is ON (Tavily)" : "Web Search Fallback is OFF (Local Docs Only)"}
         >
-          <Globe size={13} className={webSearch ? "text-purple-400 animate-pulse" : "text-slate-500"} />
-          <span>Web Search: <strong className={webSearch ? "text-purple-300" : "text-slate-400"}>{webSearch ? "ON" : "OFF"}</strong></span>
+          <Globe size={13} className={webSearch ? "text-yellow-400 animate-pulse" : "text-zinc-500"} />
+          <span>Web Search: <strong className={webSearch ? "text-yellow-300" : "text-zinc-400"}>{webSearch ? "ON" : "OFF"}</strong></span>
         </button>
 
-        <span className="text-[11px] text-slate-500">
+        <span className="text-[11px] text-zinc-500">
           {webSearch ? "🌐 Searches web if docs insufficient" : "🔒 Strict local documentation only"}
         </span>
       </div>
@@ -83,7 +83,7 @@ export default function ChatInput({ onSend, onStop, isStreaming, disabled, webSe
           placeholder="Ask a support question..."
           rows={1}
           disabled={disabled}
-          className="flex-1 resize-none bg-transparent text-slate-200 placeholder:text-slate-500 text-sm focus:outline-none min-h-[40px] max-h-[150px] py-2"
+          className="flex-1 resize-none bg-transparent text-zinc-100 placeholder:text-zinc-500 text-sm focus:outline-none min-h-[40px] max-h-[150px] py-2"
         />
         {isStreaming ? (
           <Button variant="destructive" size="icon" onClick={onStop} title="Stop generation">
@@ -95,7 +95,7 @@ export default function ChatInput({ onSend, onStop, isStreaming, disabled, webSe
           </Button>
         )}
       </div>
-      <p className="text-[10px] text-slate-600 mt-1.5 text-right">Shift+Enter for new line</p>
+      <p className="text-[10px] text-zinc-600 mt-1.5 text-right">Shift+Enter for new line</p>
     </div>
   )
 }

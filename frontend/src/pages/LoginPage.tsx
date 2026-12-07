@@ -37,10 +37,10 @@ export default function LoginPage() {
     <div className="min-h-screen flex items-center justify-center p-4">
       <Card className="w-full max-w-md p-8">
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">
-            Support Copilot
+          <h1 className="text-3xl font-bold tracking-tight text-white">
+            Support <span className="text-yellow-400">Copilot</span>
           </h1>
-          <p className="text-slate-400 mt-2">Sign in to your account</p>
+          <p className="text-zinc-400 mt-2">Sign in to your account</p>
         </div>
 
         {error && (
@@ -52,7 +52,7 @@ export default function LoginPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm text-slate-400 mb-1.5">Username</label>
+            <label className="block text-sm text-zinc-400 mb-1.5">Username</label>
             <Input
               value={username}
               onChange={(e) => setUsername(e.target.value)}
@@ -61,7 +61,7 @@ export default function LoginPage() {
             />
           </div>
           <div>
-            <label className="block text-sm text-slate-400 mb-1.5">Password</label>
+            <label className="block text-sm text-zinc-400 mb-1.5">Password</label>
             <Input
               type="password"
               value={password}
@@ -75,8 +75,8 @@ export default function LoginPage() {
           </Button>
         </form>
 
-        <p className="text-center text-xs text-slate-400 mt-6">
-          Pre-filled with Admin credentials (<code className="text-purple-300">admin</code> / <code className="text-purple-300">admin123</code>) for instant evaluation
+        <p className="text-center text-xs text-zinc-400 mt-6">
+          Pre-filled with Admin credentials (<code className="text-yellow-300 bg-yellow-400/10 px-1 rounded">admin</code> / <code className="text-yellow-300 bg-yellow-400/10 px-1 rounded">admin123</code>) for instant evaluation
         </p>
       </Card>
     </div>

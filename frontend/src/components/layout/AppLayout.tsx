@@ -18,13 +18,13 @@ export default function AppLayout({ children, onNewChat, activeSessionId, onSele
   return (
     <div className="flex h-screen">
       {/* Sidebar */}
-      <aside className="w-64 flex-shrink-0 bg-slate-900/50 border-r border-white/5 flex flex-col">
+      <aside className="w-64 flex-shrink-0 bg-zinc-950 border-r border-zinc-800 flex flex-col">
         {/* Logo */}
-        <div className="p-4 border-b border-white/5">
+        <div className="p-4 border-b border-zinc-800">
           <div className="flex items-center gap-2">
             <img src="/logo.png" alt="Logo" className="w-6 h-6 object-contain" />
-            <h1 className="text-lg font-bold bg-gradient-to-r from-blue-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">
-              Support Copilot
+            <h1 className="text-lg font-bold tracking-tight text-white">
+              Support <span className="text-yellow-400">Copilot</span>
             </h1>
           </div>
         </div>
@@ -56,20 +56,20 @@ export default function AppLayout({ children, onNewChat, activeSessionId, onSele
           )}
 
           {activeSessionId && onSelectSession && (
-            <div className="pt-4 mt-4 border-t border-white/5">
-              <p className="px-2 text-xs font-semibold text-slate-500 mb-2 uppercase tracking-wider">Recent Chats</p>
+            <div className="pt-4 mt-4 border-t border-zinc-800">
+              <p className="px-2 text-xs font-semibold text-zinc-500 mb-2 uppercase tracking-wider">Recent Chats</p>
               <SessionList activeSessionId={activeSessionId} onSelectSession={onSelectSession} />
             </div>
           )}
         </nav>
 
         {/* User section */}
-        <div className="p-3 border-t border-white/5">
+        <div className="p-3 border-t border-zinc-800">
           {isAuthenticated && user ? (
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-slate-200">{user.username}</p>
-                <p className="text-xs text-slate-500 capitalize">{user.role}</p>
+                <p className="text-sm font-medium text-zinc-200">{user.username}</p>
+                <p className="text-xs text-yellow-400/80 capitalize">{user.role}</p>
               </div>
               <Button variant="ghost" size="icon" onClick={handleLogout} title="Logout">
                 <LogOut size={16} />

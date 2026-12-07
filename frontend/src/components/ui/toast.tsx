@@ -35,7 +35,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               {
                 'bg-green-900/80 border-green-500/30 text-green-200': t.type === 'success',
                 'bg-red-900/80 border-red-500/30 text-red-200': t.type === 'error',
-                'bg-slate-800/80 border-slate-600/30 text-slate-200': t.type === 'info',
+                'bg-zinc-900 border-yellow-400/30 text-zinc-100': t.type === 'info',
               }
             )}
           >

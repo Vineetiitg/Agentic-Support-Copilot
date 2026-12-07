@@ -42,11 +42,11 @@ export default function ChatPage() {
         {messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-center">
             <img src="/logo.png" alt="Logo" className="w-20 h-20 mb-4 object-contain opacity-80" />
-            <h2 className="text-2xl font-semibold text-slate-200 mb-2">Support Docs Copilot</h2>
-            <p className="text-slate-400 max-w-md">
+            <h2 className="text-2xl font-semibold text-zinc-100 mb-2">Support Docs Copilot</h2>
+            <p className="text-zinc-400 max-w-md">
               Ask any question about our product documentation. I'll find the most relevant answer with source citations.
             </p>
-            <p className="text-xs uppercase tracking-wider text-slate-500 mt-6 mb-3 font-medium">
+            <p className="text-xs uppercase tracking-wider text-zinc-500 mt-6 mb-3 font-medium">
               Try these prompts to test the pipeline
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-w-2xl w-full">
@@ -71,12 +71,12 @@ export default function ChatPage() {
                 <button
                   key={item.query}
                   onClick={() => sendMessage(item.query)}
-                  className="text-left px-3.5 py-2.5 rounded-xl border border-white/10 bg-white/[0.02] text-slate-300 hover:text-white hover:border-purple-500/40 hover:bg-purple-500/10 transition-all"
+                  className="text-left px-3.5 py-2.5 rounded-xl border border-zinc-800 bg-zinc-950/70 text-zinc-300 hover:text-white hover:border-yellow-400/50 hover:bg-yellow-400/5 transition-all"
                 >
-                  <span className="block text-[10px] uppercase tracking-wider font-semibold text-purple-400 mb-0.5">
+                  <span className="block text-[10px] uppercase tracking-wider font-semibold text-yellow-400 mb-0.5">
                     {item.tag}
                   </span>
-                  <span className="text-xs text-slate-300">{item.query}</span>
+                  <span className="text-xs text-zinc-300">{item.query}</span>
                 </button>
               ))}
             </div>
