@@ -94,7 +94,7 @@ frontend/             # React frontend (Vite + Tailwind + Zustand) 🎨
 
 <div align="center">
   <img src="./langgraph_architecture.png" alt="LangGraph Architecture Flow" width="460">
-  <p><em>LangGraph State Graph: Optimistic routing, cross-encoder reranking, Tavily web-search fallback, and self-correcting groundedness loops.</em></p>
+  <p><em>LangGraph State Graph: Optimistic routing (&gt;= 0.88), document relevance grading, OOD refusal / Tavily fallback, and self-correcting groundedness loops.</em></p>
 </div>
 
 ---

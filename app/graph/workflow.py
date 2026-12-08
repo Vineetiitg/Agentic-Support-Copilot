@@ -137,7 +137,7 @@ async def decide_to_generate(state: GraphState):
         # Fast path: If question matches OOD blocklist, bypass Tavily search and route directly to refusal
         if is_blocked_ood(state["question"]):
             logger.info("ROUTE: OOD BLOCKLIST MATCHED -> DIRECT GENERATE REFUSAL")
-            return "generate"
+            return "relevant_or_refusal"
 
         enable_web_search = state.get("enable_web_search")
         if enable_web_search is None:
@@ -145,7 +145,7 @@ async def decide_to_generate(state: GraphState):
 
         if not enable_web_search or not settings.TAVILY_API_KEY or state.get("web_searched"):
             logger.info(f"ROUTE: NO RELEVANT LOCAL DOCS (web search enabled={enable_web_search}) -> GENERATE")
-            return "generate"
+            return "relevant_or_refusal"
 
         # Use a fast LLM call to determine if this is a genuine technical question that needs web search
         llm = get_fast_llm()
@@ -163,12 +163,12 @@ async def decide_to_generate(state: GraphState):
 
         if needs_search:
             logger.info("ROUTE: NO RELEVANT LOCAL DOCS -> FALLBACK TO WEB SEARCH")
-            return "web_search"
+            return "tavily_fallback"
 
         logger.info(f"ROUTE: ALL DOCS IRRELEVANT (Needs Search: {needs_search}) -> GENERATE")
-        return "generate"
+        return "relevant_or_refusal"
     logger.info("ROUTE: RELEVANT DOCS FOUND -> GENERATE")
-    return "generate"
+    return "relevant_or_refusal"
 
 
 async def web_search(state: GraphState):
@@ -413,9 +413,9 @@ async def check_hallucinations(state: GraphState):
 
 async def decide_optimistic_or_grade(state: GraphState):
     if state.get("optimistic_route") and state.get("documents"):
-        logger.info(f"OPTIMISTIC STREAMING: High similarity ({state.get('max_similarity', 0.0):.4f} >= 0.82). Skipping LLM grader node!")
-        return "generate"
-    return "grade_documents"
+        logger.info(f"OPTIMISTIC STREAMING: High similarity ({state.get('max_similarity', 0.0):.4f} >= 0.88). Skipping LLM grader node!")
+        return "optimistic"
+    return "grade"
 
 
 def compile_workflow():
@@ -426,8 +426,8 @@ def compile_workflow():
     workflow.add_node("evaluate_answer", evaluate_answer)
     workflow.add_node("web_search", web_search)
     workflow.add_edge(START, "retrieve")
-    workflow.add_conditional_edges("retrieve", decide_optimistic_or_grade, {"generate": "generate", "grade_documents": "grade_documents"})
-    workflow.add_conditional_edges("grade_documents", decide_to_generate, {"generate": "generate", "web_search": "web_search", "end": END})
+    workflow.add_conditional_edges("retrieve", decide_optimistic_or_grade, {"optimistic": "generate", "grade": "grade_documents"})
+    workflow.add_conditional_edges("grade_documents", decide_to_generate, {"relevant_or_refusal": "generate", "tavily_fallback": "web_search"})
     workflow.add_edge("web_search", "generate")
     workflow.add_edge("generate", "evaluate_answer")
     workflow.add_conditional_edges("evaluate_answer", check_hallucinations, {"end": END, "regenerate": "generate"})
