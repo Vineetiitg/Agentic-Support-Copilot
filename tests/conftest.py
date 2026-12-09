@@ -1,41 +1,50 @@
 """Shared test fixtures for the Agentic Support Copilot test suite."""
 import os
 import pytest
-from unittest.mock import AsyncMock, patch, MagicMock
+from unittest.mock import AsyncMock
 
-# Ensure auth is disabled for tests
+# Ensure auth, tracing, and web search are isolated for tests
 os.environ.setdefault("AUTH_ENABLED", "false")
 os.environ.setdefault("OPENROUTER_API_KEY", "test-key-not-real")
 os.environ.setdefault("REDIS_URL", "")
+os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///./.pytest_cache/test_copilot.db"
+os.environ["LANGCHAIN_TRACING_V2"] = "false"
+os.environ["ENABLE_WEB_SEARCH"] = "false"
 os.environ["QDRANT_URL"] = ""
 os.environ["QDRANT_LOCATION"] = ":memory:"
+
 
 @pytest.fixture(autouse=True)
 def reset_qdrant_client():
     """Reset the shared Qdrant client before and after each test."""
     from app.core.config import settings
     import app.core.dependencies as deps
+    import app.engine.indexer as indexer
     import app.engine.user_memory as user_mem
-    
-    # Force memory mode for tests to prevent locks
+
+    # Force memory mode and isolated settings for tests
     settings.QDRANT_URL = ""
     settings.QDRANT_LOCATION = ":memory:"
-    
+    settings.ENABLE_WEB_SEARCH = False
+    settings.LANGCHAIN_TRACING_V2 = False
+
     with deps._client_lock:
         deps._qdrant_client = None
-    
+    indexer.invalidate_vector_store_cache()
+
     # Reset collection existence flags
     user_mem._collection_exists = False
-    
+    user_mem._profile_store = None
+    user_mem._profile_store_client_id = None
+
     # Initialize collections for tests
     from langchain_core.documents import Document
     client = deps.get_qdrant_client()
-    
+
     # Initialize support_docs collection if needed
     if not any(c.name == settings.COLLECTION_NAME for c in client.get_collections().collections):
-        from app.engine.indexer import index_documents
-        index_documents([Document(page_content="Test document", metadata={"doc_id": "test"})])
-    
+        indexer.index_documents([Document(page_content="Test document", metadata={"doc_id": "test"})])
+
     # Initialize user_profiles collection if needed
     if not any(c.name == "user_profiles" for c in client.get_collections().collections):
         from langchain_qdrant import QdrantVectorStore
@@ -45,13 +54,15 @@ def reset_qdrant_client():
             collection_name="user_profiles",
             path=settings.QDRANT_LOCATION,
         )
-    
+
     yield
-    
+
     with deps._client_lock:
         deps._qdrant_client = None
+    indexer.invalidate_vector_store_cache()
     user_mem._collection_exists = False
-
+    user_mem._profile_store = None
+    user_mem._profile_store_client_id = None
 
 
 @pytest.fixture
