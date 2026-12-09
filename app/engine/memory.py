@@ -4,9 +4,9 @@ import logging
 import time
 import uuid
 from typing import Any, Dict, List, Optional
-from langchain_openai import ChatOpenAI
 from langchain_core.prompts import PromptTemplate
 from app.core.config import settings
+from app.core.llm_factory import get_query_llm
 from app.core.queue import get_redis_client
 
 logger = logging.getLogger(__name__)
@@ -118,10 +118,11 @@ async def add_session_message(
         await redis.expire("all_sessions", SESSION_TTL)
         logger.debug(f"Added message to session {session_id} for user {user_id}")
         
-        # Trigger background summarization if chat exceeds 6 turns (sliding window)
-        total_msgs = await redis.llen(key)
-        if total_msgs > 6:
-            asyncio.create_task(summarize_session_if_needed(user_id, session_id))
+        # Trigger background summarization once per exchange (on assistant reply) if chat exceeds 6 turns
+        if role == "assistant":
+            total_msgs = await redis.llen(key)
+            if total_msgs > 6:
+                asyncio.create_task(summarize_session_if_needed(user_id, session_id))
     except Exception as e:
         logger.warning(f"Failed to add session message to Redis: {e}")
 
@@ -161,6 +162,10 @@ async def summarize_session_if_needed(user_id: str, session_id: str) -> None:
         total_len = await redis.llen(key)
         if total_len <= 6:
             return
+
+        lock_key = f"summary_lock:{user_id}:{session_id}"
+        if not await redis.set(lock_key, "1", ex=30, nx=True):
+            return
             
         # Get older turns (turns 1 through N-6)
         older_raw = await redis.lrange(key, 0, -7)
@@ -186,13 +191,7 @@ async def summarize_session_if_needed(user_id: str, session_id: str) -> None:
             
         to_summarize = "\n".join(lines)
         
-        llm = ChatOpenAI(
-            model=getattr(settings, "FAST_LLM_MODEL", settings.LLM_MODEL),
-            temperature=0,
-            openai_api_key=getattr(settings, "FAST_LLM_API_KEY", "") or settings.OPENROUTER_API_KEY,
-            openai_api_base=getattr(settings, "FAST_LLM_BASE_URL", "") or settings.OPENROUTER_BASE_URL,
-            default_headers={"HTTP-Referer": "https://localhost:3000", "X-Title": "Support Docs Copilot"},
-        )
+        llm = get_query_llm()
         prompt = PromptTemplate(
             template="""You are a helpful technical conversation summarizer. 
 Condense the following past conversation turns into a dense, 2-sentence summary capturing the main technical topics, user goals, and key details discussed.

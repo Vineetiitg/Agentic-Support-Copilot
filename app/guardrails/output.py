@@ -44,7 +44,7 @@ def _get_presidio_engines():
     return _presidio_analyzer, _presidio_anonymizer
 
 
-def redact_sensitive_data(text: str) -> str:
+def redact_sensitive_data(text: str, use_presidio: bool = True) -> str:
     """
     Tier 3 Output Guardrail:
     1. Runs Microsoft Presidio NLP Analyzer + Anonymizer (for PERSON, EMAIL, PHONE, LOCATION) if available.
@@ -56,19 +56,20 @@ def redact_sensitive_data(text: str) -> str:
     redacted = text
 
     # Step 1: Microsoft Presidio (NLP-based PII redaction)
-    analyzer, anonymizer = _get_presidio_engines()
-    if analyzer and anonymizer:
-        try:
-            results = analyzer.analyze(
-                text=redacted,
-                entities=["PERSON", "EMAIL_ADDRESS", "PHONE_NUMBER", "LOCATION", "IP_ADDRESS"],
-                language="en",
-            )
-            if results:
-                anonymized_result = anonymizer.anonymize(text=redacted, analyzer_results=results)
-                redacted = anonymized_result.text
-        except Exception as exc:
-            logger.debug(f"Presidio anonymization error: {exc}")
+    if use_presidio:
+        analyzer, anonymizer = _get_presidio_engines()
+        if analyzer and anonymizer:
+            try:
+                results = analyzer.analyze(
+                    text=redacted,
+                    entities=["PERSON", "EMAIL_ADDRESS", "PHONE_NUMBER", "LOCATION", "IP_ADDRESS"],
+                    language="en",
+                )
+                if results:
+                    anonymized_result = anonymizer.anonymize(text=redacted, analyzer_results=results)
+                    redacted = anonymized_result.text
+            except Exception as exc:
+                logger.debug(f"Presidio anonymization error: {exc}")
 
     # Step 2: Deterministic Secret & Credential Regex Scrubber
     for pattern, replacement in PII_SECRET_PATTERNS:

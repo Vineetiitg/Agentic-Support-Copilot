@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import json
 import logging
 import math
@@ -12,6 +13,12 @@ from app.engine.indexer import dense_embeddings
 logger = logging.getLogger(__name__)
 
 _cache_verifier = None
+
+
+def _cache_key(query: str) -> str:
+    normalized = (query or "").strip().lower()
+    digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:24]
+    return f"semantic_cache:{digest}"
 
 
 def get_cache_verifier(model_name: Optional[str] = None):
@@ -107,7 +114,7 @@ async def get_cached_answer(query: str, similarity_threshold: Optional[float] = 
         ce_enabled = getattr(settings, "CACHE_CROSS_ENCODER_ENABLED", True)
 
         embedder = dense_embeddings()
-        query_vec = embedder.embed_query(query)
+        query_vec = await asyncio.to_thread(embedder.embed_query, query)
 
         # 1. Gather vector candidates
         candidates = []
@@ -183,38 +190,42 @@ async def get_cached_answer(query: str, similarity_threshold: Optional[float] = 
         return None
 
 
+def _format_cached_sources(sources: List[Any]) -> List[Dict[str, Any]]:
+    formatted_sources: List[Dict[str, Any]] = []
+    for s in sources:
+        if isinstance(s, dict):
+            src_dict = dict(s)
+            if "snippet" not in src_dict:
+                src_dict["snippet"] = src_dict.get("page_content", src_dict.get("source", str(s)))[:250]
+            if "source" not in src_dict:
+                src_dict["source"] = src_dict.get("doc_id", "cached_doc")
+            formatted_sources.append(src_dict)
+        elif hasattr(s, "dict") or hasattr(s, "model_dump"):
+            src_dict = s.model_dump() if hasattr(s, "model_dump") else s.dict()
+            if "snippet" not in src_dict:
+                src_dict["snippet"] = getattr(s, "page_content", str(s))[:250]
+            if "source" not in src_dict:
+                src_dict["source"] = getattr(s, "metadata", {}).get("source", getattr(s, "metadata", {}).get("doc_id", "cached_doc"))
+            formatted_sources.append(src_dict)
+        elif hasattr(s, "page_content"):
+            formatted_sources.append({
+                "source": getattr(s, "metadata", {}).get("source", getattr(s, "metadata", {}).get("doc_id", "cached_doc")),
+                "doc_id": getattr(s, "metadata", {}).get("doc_id", "cached_doc"),
+                "snippet": s.page_content[:250],
+            })
+        else:
+            formatted_sources.append({"source": "cached_doc", "snippet": str(s)[:250]})
+    return formatted_sources
+
+
 async def set_cached_answer(query: str, answer: str, sources: List[Any], confidence: float, ttl_seconds: int = 86400) -> None:
     try:
         redis = await get_redis_client()
         embedder = dense_embeddings()
-        query_vec = embedder.embed_query(query)
+        query_vec = await asyncio.to_thread(embedder.embed_query, query)
+        formatted_sources = _format_cached_sources(sources)
 
-        formatted_sources = []
-        for s in sources:
-            if isinstance(s, dict):
-                src_dict = dict(s)
-                if "snippet" not in src_dict:
-                    src_dict["snippet"] = src_dict.get("page_content", src_dict.get("source", str(s)))[:250]
-                if "source" not in src_dict:
-                    src_dict["source"] = src_dict.get("doc_id", "cached_doc")
-                formatted_sources.append(src_dict)
-            elif hasattr(s, "dict") or hasattr(s, "model_dump"):
-                src_dict = s.model_dump() if hasattr(s, "model_dump") else s.dict()
-                if "snippet" not in src_dict:
-                    src_dict["snippet"] = getattr(s, "page_content", str(s))[:250]
-                if "source" not in src_dict:
-                    src_dict["source"] = getattr(s, "metadata", {}).get("source", getattr(s, "metadata", {}).get("doc_id", "cached_doc"))
-                formatted_sources.append(src_dict)
-            elif hasattr(s, "page_content"):
-                formatted_sources.append({
-                    "source": getattr(s, "metadata", {}).get("source", getattr(s, "metadata", {}).get("doc_id", "cached_doc")),
-                    "doc_id": getattr(s, "metadata", {}).get("doc_id", "cached_doc"),
-                    "snippet": s.page_content[:250]
-                })
-            else:
-                formatted_sources.append({"source": "cached_doc", "snippet": str(s)[:250]})
-
-        key = f"semantic_cache:{abs(hash(query))}"
+        key = _cache_key(query)
         payload = {
             "query": query,
             "embedding": query_vec,
@@ -239,3 +250,40 @@ async def set_cached_answer(query: str, answer: str, sources: List[Any], confide
                 logger.info(f"LRU eviction: removed {len(to_remove)} oldest cache entries")
     except Exception as e:
         logger.warning(f"Failed to set semantic cache ({e})")
+
+
+async def batch_set_cached_answers(entries: List[Dict[str, Any]], ttl_seconds: int = 86400) -> int:
+    """Pre-warm semantic cache entries in a single batched embedding pass + Redis pipeline."""
+    if not entries:
+        return 0
+    try:
+        redis = await get_redis_client()
+        keys = [_cache_key(e["query"]) for e in entries]
+        existing = await redis.mget(*keys)
+        pending = [
+            (key, entry)
+            for key, entry, val in zip(keys, entries, existing)
+            if not val
+        ]
+        if not pending:
+            return 0
+
+        embedder = dense_embeddings()
+        queries = [entry["query"] for _, entry in pending]
+        vectors = await asyncio.to_thread(embedder.embed_documents, queries)
+
+        pipe = redis.pipeline()
+        for (key, entry), vec in zip(pending, vectors):
+            payload = {
+                "query": entry["query"],
+                "embedding": vec,
+                "answer": entry["answer"],
+                "sources": _format_cached_sources(entry.get("sources", [])),
+                "confidence": entry.get("confidence", 0.99),
+            }
+            pipe.setex(key, ttl_seconds, json.dumps(payload))
+        await pipe.execute()
+        return len(pending)
+    except Exception as e:
+        logger.warning(f"Batch semantic cache seeding failed ({e})")
+        return 0

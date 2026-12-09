@@ -5,7 +5,23 @@ from langchain_core.prompts import PromptTemplate
 from langchain_openai import ChatOpenAI
 
 from app.core.config import settings
+from app.core.llm_factory import get_query_llm
 from app.core.logging import logger
+
+_DEFAULT_CHAT_OPENAI = ChatOpenAI
+
+
+def _get_query_llm():
+    """Use pooled HTTP/2 client in runtime while keeping ChatOpenAI patchable in tests."""
+    if ChatOpenAI is _DEFAULT_CHAT_OPENAI:
+        return get_query_llm()
+    return ChatOpenAI(
+        model=getattr(settings, "FAST_LLM_MODEL", settings.LLM_MODEL),
+        temperature=0,
+        openai_api_key=getattr(settings, "FAST_LLM_API_KEY", "") or settings.OPENROUTER_API_KEY,
+        openai_api_base=getattr(settings, "FAST_LLM_BASE_URL", "") or settings.OPENROUTER_BASE_URL,
+        default_headers={"HTTP-Referer": "https://localhost:3000", "X-Title": "Support Docs Copilot"},
+    )
 
 
 TERSE_QUERY_EXPANSIONS: dict[str, str] = {
@@ -44,6 +60,34 @@ OOD_BLOCKLIST_PATTERNS = [
 ]
 
 
+GREETING_PATTERN = re.compile(
+    r"^(?:hi+|hello+|hey+|heya|hiya|yo|greetings|good\s+(?:morning|afternoon|evening)|thanks?(?:\s+you)?|ty|ok(?:ay)?)[!.,?\s]*$",
+    re.IGNORECASE,
+)
+
+FOLLOWUP_CUE_PATTERN = re.compile(
+    r"\b(?:it|its|that|this|these|those|they|them|their|he|she|his|her|more|also|another|same|above|previous|earlier|elaborate|explain\s+more|why|what\s+about|how\s+about)\b",
+    re.IGNORECASE,
+)
+
+
+def is_greeting_or_chitchat(query: str) -> bool:
+    """Detect pure standalone greetings or short acknowledgements."""
+    return bool(GREETING_PATTERN.match((query or "").strip()))
+
+
+def needs_condensation(query: str, chat_history: list[dict] | None) -> bool:
+    """Return True when a multi-turn query likely relies on conversation context."""
+    if not chat_history:
+        return False
+    cleaned = normalize_query(query)
+    if not cleaned or is_greeting_or_chitchat(cleaned):
+        return False
+    if len(cleaned.split()) <= 4:
+        return True
+    return bool(FOLLOWUP_CUE_PATTERN.search(cleaned))
+
+
 def is_blocked_ood(query: str) -> bool:
     q_lower = query.lower()
     return any(re.search(pat, q_lower) for pat in OOD_BLOCKLIST_PATTERNS)
@@ -56,9 +100,9 @@ def normalize_query(query: str) -> str:
 async def query_variants(query: str, chat_history: list[dict] = None) -> list[str]:
     normalized = normalize_query(query)
 
-    # 1. Fast OOD blocklist: Return empty immediately for recipes, poems, jokes, scraping
-    if is_blocked_ood(normalized):
-        logger.info(f"OOD blocklist matched for query: '{query}'. Skipping query variants.")
+    # 1. Fast greeting & OOD blocklist: skip query variants immediately
+    if is_greeting_or_chitchat(normalized) or is_blocked_ood(normalized):
+        logger.info(f"Fast-skipping query variants for greeting/OOD query: '{query}'.")
         return []
 
     # 2. Fast slang/terse query dictionary lookup (< 6 words or exact match)
@@ -81,13 +125,7 @@ async def query_variants(query: str, chat_history: list[dict] = None) -> list[st
         history_str = "\n".join([f"{msg['role']}: {msg['content']}" for msg in chat_history[-3:]])
 
     try:
-        llm = ChatOpenAI(
-            model=getattr(settings, "FAST_LLM_MODEL", settings.LLM_MODEL),
-            temperature=0,
-            openai_api_key=getattr(settings, "FAST_LLM_API_KEY", "") or settings.OPENROUTER_API_KEY,
-            openai_api_base=getattr(settings, "FAST_LLM_BASE_URL", "") or settings.OPENROUTER_BASE_URL,
-            default_headers={"HTTP-Referer": "https://localhost:3000", "X-Title": "Support Docs Copilot"},
-        )
+        llm = _get_query_llm()
         prompt = PromptTemplate(
             template="""You are an expert technical support search assistant.
 Your goal is to generate 2 to 3 optimized search query variations to retrieve relevant technical documentation from our knowledge base.
@@ -146,19 +184,14 @@ async def condense_query(query: str, chat_history: list[dict] = None, summary: s
     history_str = "\n".join(lines)
 
     try:
-        llm = ChatOpenAI(
-            model=getattr(settings, "FAST_LLM_MODEL", settings.LLM_MODEL),
-            temperature=0,
-            openai_api_key=getattr(settings, "FAST_LLM_API_KEY", "") or settings.OPENROUTER_API_KEY,
-            openai_api_base=getattr(settings, "FAST_LLM_BASE_URL", "") or settings.OPENROUTER_BASE_URL,
-            default_headers={"HTTP-Referer": "https://localhost:3000", "X-Title": "Support Docs Copilot"},
-        )
+        llm = _get_query_llm()
         prompt = PromptTemplate(
             template="""Given the following chat history and a follow-up question, rewrite the follow-up question into a standalone query that can be understood without the chat history. Do not answer the question, just reformulate it.
 
 CRITICAL INSTRUCTIONS:
 1. If the follow-up question is a greeting, small talk, or a personal statement (e.g., "Hi", "My name is Raj", "Thank you"), RETURN IT EXACTLY UNCHANGED. Do not rewrite personal statements into third-person questions like "Who is Raj?".
 2. If the follow-up question is already standalone, return it unchanged.
+3. Output ONLY the standalone query text with NO prefix like "Standalone Query:".
 
 Chat History:
 {chat_history}
@@ -169,7 +202,7 @@ Standalone Query:""",
         )
         chain = prompt | llm
         result = await chain.ainvoke({"question": normalized, "chat_history": history_str})
-        standalone = result.content.strip()
+        standalone = re.sub(r"^\s*standalone\s+query:\s*", "", result.content.strip(), flags=re.IGNORECASE).strip()
         if standalone:
             logger.debug(f"Condensed query: '{query}' -> '{standalone}'")
             return standalone

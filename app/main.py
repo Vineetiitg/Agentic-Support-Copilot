@@ -11,7 +11,7 @@ from app.core.config import settings
 from app.core.dependencies import check_openrouter, check_qdrant
 from app.core.errors import CopilotError
 from app.core.logging import configure_logging, logger, request_id_var
-from app.engine.semantic_cache import set_cached_answer
+from app.engine.semantic_cache import batch_set_cached_answers
 
 # Import routers
 from app.routers import auth, admin, chat, sessions
@@ -53,18 +53,23 @@ async def startup_initialization():
         csv_path = Path("datasets/golden_qa.csv")
         if csv_path.exists():
             logger.info("PRE-WARMING SEMANTIC CACHE: Seeding FAQ entries from golden_qa.csv...")
+            entries = []
             with open(csv_path, mode="r", encoding="utf-8") as f:
                 reader = csv.DictReader(f)
-                count = 0
                 for row in reader:
                     question = row.get("question", "").strip()
                     answer = row.get("expected_answer", "").strip()
                     sources_raw = row.get("expected_sources", "").strip()
                     if question and answer:
                         sources = [{"doc_id": sources_raw, "source": sources_raw, "snippet": answer}] if sources_raw else []
-                        await set_cached_answer(question, answer, sources, confidence=0.99)
-                        count += 1
-            logger.info(f"PRE-WARMING COMPLETE: Successfully seeded {count} FAQ entries into Redis vector cache.")
+                        entries.append({
+                            "query": question,
+                            "answer": answer,
+                            "sources": sources,
+                            "confidence": 0.99,
+                        })
+            count = await batch_set_cached_answers(entries)
+            logger.info(f"PRE-WARMING COMPLETE: Successfully seeded {count} new FAQ entries into Redis vector cache.")
     except Exception as e:
         logger.warning(f"FAQ pre-warming failed or skipped: {e}")
 
