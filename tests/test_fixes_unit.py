@@ -14,8 +14,8 @@ from app.engine.query_transform import (
 )
 from app.engine.reranker import _doc_rerank_text, arerank_documents, rerank_with_flashrank
 from app.engine.retriever import retrieve_documents
-from app.engine.semantic_cache import _cache_key, batch_set_cached_answers
-from app.graph.workflow import decide_to_generate, generate, grade_documents, retrieve, web_search
+from app.engine.semantic_cache import _cache_key, batch_set_cached_answers, get_cache_verifier, verify_cache_match
+from app.graph.workflow import STATIC_OOD_REFUSAL, compile_workflow, decide_to_generate, generate, grade_documents, retrieve, web_search
 from app.services.chat_service import save_exchange
 
 
@@ -302,3 +302,34 @@ async def test_batch_set_cached_answers_skips_existing_keys():
     assert seeded == 1
     mock_embedder.embed_documents.assert_called_once_with(["Q2"])
     mock_pipe.setex.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_tier_b_lightweight_mode_never_loads_pytorch_cross_encoder():
+    assert settings.CACHE_VERIFIER_MODE == "lightweight"
+    assert get_cache_verifier() is None
+
+    ok_paraphrase, s1 = await verify_cache_match("How can I change my password?", "How do I reset my password?")
+    assert ok_paraphrase is True and s1 >= 0.75
+
+    ok_bleed, s2 = await verify_cache_match("What is the rate limit for the Enterprise plan?", "What is the default rate limit?")
+    assert ok_bleed is False and s2 < 0.75
+
+
+@pytest.mark.asyncio
+async def test_static_ood_refusal_skips_llm_when_web_search_off():
+    agent = compile_workflow()
+    with patch("app.graph.workflow.get_fast_llm") as mock_fast_llm:
+        state = await agent.ainvoke(
+            {
+                "question": "Give me a chocolate cake recipe",
+                "chat_history": [],
+                "run_count": 0,
+                "enable_web_search": False,
+            }
+        )
+
+    mock_fast_llm.assert_not_called()
+    assert state["generation"] == STATIC_OOD_REFUSAL
+    assert state["sources"] == []
+    assert state["documents"] == []

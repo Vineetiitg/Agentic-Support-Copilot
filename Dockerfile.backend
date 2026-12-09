@@ -7,9 +7,6 @@ RUN apt-get update && apt-get install -y git && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt .
 RUN pip install uv && uv pip install --system --no-cache --index-strategy unsafe-best-match -r requirements.txt
 
-# Pre-download Tier B semantic cache Cross-Encoder weights into the image layer
-RUN python -c "from sentence_transformers import CrossEncoder; CrossEncoder('BAAI/bge-reranker-base')"
-
 COPY ./app /app/app
 COPY ./tests /app/tests
 COPY ./datasets /app/datasets

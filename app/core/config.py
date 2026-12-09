@@ -58,9 +58,10 @@ class Settings(BaseSettings):
     CHUNK_SIZE: int = 750
     CHUNK_OVERLAP: int = 100
 
-    # Semantic Cache & Tier B Cross-Encoder Verifier
+    # Semantic Cache & Tier B Bleed Verifier
     CACHE_SIMILARITY_THRESHOLD: float = 0.88
     CACHE_CROSS_ENCODER_ENABLED: bool = True
+    CACHE_VERIFIER_MODE: str = "lightweight"  # "lightweight" (zero-PyTorch, t2.micro safe) or "cross_encoder"
     CACHE_CROSS_ENCODER_MODEL: str = "BAAI/bge-reranker-base"
     CACHE_CROSS_ENCODER_THRESHOLD: float = 0.75
 

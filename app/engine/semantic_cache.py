@@ -22,10 +22,12 @@ def _cache_key(query: str) -> str:
 
 
 def get_cache_verifier(model_name: Optional[str] = None):
-    """Singleton getter for Tier B Cross-Encoder verifier."""
+    """Singleton getter for optional Tier B Cross-Encoder verifier (disabled in lightweight mode)."""
     global _cache_verifier
     if _cache_verifier is None:
         if not getattr(settings, "CACHE_CROSS_ENCODER_ENABLED", True):
+            return None
+        if getattr(settings, "CACHE_VERIFIER_MODE", "lightweight").lower() != "cross_encoder":
             return None
         model = model_name or getattr(settings, "CACHE_CROSS_ENCODER_MODEL", "BAAI/bge-reranker-base")
         try:
@@ -38,13 +40,128 @@ def get_cache_verifier(model_name: Optional[str] = None):
     return _cache_verifier
 
 
+_CACHE_STOPWORDS = frozenset({
+    "a", "an", "and", "are", "as", "at", "be", "by", "can", "could", "do", "does",
+    "for", "from", "get", "how", "i", "in", "into", "is", "it", "its", "me", "my",
+    "of", "on", "or", "our", "please", "plz", "should", "tell", "that", "the",
+    "there", "these", "they", "this", "to", "us", "was", "we", "what", "when",
+    "where", "which", "who", "why", "will", "with", "would", "you", "your",
+})
+
+_CANONICAL_TOKENS = {
+    "change": "reset",
+    "update": "reset",
+    "recover": "reset",
+    "forgot": "reset",
+    "reset": "reset",
+    "reach": "contact",
+    "talk": "contact",
+    "call": "contact",
+    "contact": "contact",
+    "signin": "auth",
+    "login": "auth",
+    "authenticate": "auth",
+    "authentication": "auth",
+    "authorization": "auth",
+    "auth": "auth",
+    "wipe": "delete",
+    "clear": "delete",
+    "remove": "delete",
+    "delete": "delete",
+    "allowed": "supported",
+    "accepted": "supported",
+    "accept": "supported",
+    "support": "support",
+    "supported": "supported",
+    "uploads": "upload",
+    "uploading": "upload",
+    "upload": "upload",
+    "formats": "format",
+    "format": "format",
+    "videos": "video",
+    "video": "video",
+    "files": "file",
+    "file": "file",
+    "emails": "email",
+    "email": "email",
+    "passwords": "password",
+    "password": "password",
+    "errors": "error",
+    "error": "error",
+    "limits": "limit",
+    "limit": "limit",
+    "workers": "worker",
+    "worker": "worker",
+}
+
+_DISCRIMINANT_TOKENS = frozenset({
+    "mp4", "avi", "mov", "mkv", "video", "xml", "json", "csv", "yaml", "pdf",
+    "docx", "txt", "html", "markdown", "oauth", "oauth2", "jwt", "saml", "sso",
+    "rabbitmq", "kafka", "memcached", "redis", "slack", "discord", "teams",
+    "enterprise", "pro", "free", "username", "email", "password", "export",
+    "import", "delete", "reset", "upload", "download", "async", "sync",
+})
+
+
+def _extract_discriminants(text: str) -> set[str]:
+    """Extract numbers, uppercase acronyms/formats, paths, and specific feature tokens."""
+    discs: set[str] = set()
+    for num in re.findall(r"\b\d+(?:\.\d+)*\b", text):
+        discs.add(f"num:{num}")
+    for path in re.findall(r"/[a-z0-9_/-]+", text.lower()):
+        discs.add(f"path:{path}")
+    for raw_tok in re.findall(r"\b[A-Za-z0-9_-]{2,}\b", text):
+        low = _CANONICAL_TOKENS.get(raw_tok.lower(), raw_tok.lower())
+        if (any(c.isupper() for c in raw_tok) and any(c.isdigit() for c in raw_tok)) or (
+            raw_tok.isupper() and len(raw_tok) >= 2 and low not in _CACHE_STOPWORDS
+        ):
+            discs.add(low)
+        elif low in _DISCRIMINANT_TOKENS:
+            discs.add(low)
+    return discs
+
+
+def _canonical_content_tokens(text: str) -> set[str]:
+    tokens = re.findall(r"[a-z0-9]+", (text or "").lower())
+    out: set[str] = set()
+    for tok in tokens:
+        if tok in _CACHE_STOPWORDS:
+            continue
+        out.add(_CANONICAL_TOKENS.get(tok, tok))
+    return out
+
+
+def _lightweight_bleed_score(query: str, cached_query: str) -> float:
+    """
+    Zero-PyTorch Tier B semantic bleed verifier (<1 ms, ~0 MB RAM).
+    Rejects numeric/code mismatches (404 vs 500) and asymmetric feature tokens
+    (MP4 vs general formats, OAuth2 vs JWT, Enterprise vs default), while
+    accepting genuine paraphrases (change password <-> reset password).
+    """
+    nums_q = set(re.findall(r"\b\d+(?:\.\d+)*\b", query))
+    nums_c = set(re.findall(r"\b\d+(?:\.\d+)*\b", cached_query))
+    if nums_q != nums_c:
+        return 0.10
+
+    disc_q = _extract_discriminants(query)
+    disc_c = _extract_discriminants(cached_query)
+    if disc_q != disc_c:
+        return 0.25
+
+    toks_q = _canonical_content_tokens(query)
+    toks_c = _canonical_content_tokens(cached_query)
+    if not toks_q or not toks_c:
+        return 0.0
+
+    overlap = (2.0 * len(toks_q & toks_c)) / (len(toks_q) + len(toks_c))
+    return round(overlap, 4)
+
+
 def verify_cache_match_sync(query: str, cached_query: str, threshold: float = 0.75) -> Tuple[bool, float]:
     """
-    Tier B: Cross-Encoder full cross-attention verification.
-    Computes bidirectional cross-attention:
-        CrossAttention([CLS] o Q_new o [SEP] o Q_cached) and
-        CrossAttention([CLS] o Q_cached o [SEP] o Q_new)
-    Takes min(fwd, bwd) to eliminate asymmetric semantic bleed (e.g. MP4 vs general formats).
+    Tier B: Semantic bleed verification.
+    Uses lightweight zero-PyTorch entity/overlap check by default (safe for 1 GB RAM
+    instances like t2.micro), or optional Cross-Encoder when CACHE_VERIFIER_MODE='cross_encoder'.
     """
     q1 = re.sub(r"[^\w\s]", "", query).strip().lower()
     q2 = re.sub(r"[^\w\s]", "", cached_query).strip().lower()
@@ -53,8 +170,8 @@ def verify_cache_match_sync(query: str, cached_query: str, threshold: float = 0.
 
     verifier = get_cache_verifier()
     if verifier is None:
-        # Fallback if neural cross-encoder fails to initialize
-        return True, 1.0
+        score = _lightweight_bleed_score(query, cached_query)
+        return score >= threshold, score
 
     try:
         scores = verifier.predict([(query, cached_query), (cached_query, query)])
@@ -64,12 +181,15 @@ def verify_cache_match_sync(query: str, cached_query: str, threshold: float = 0.
         is_match = min_score >= threshold
         return is_match, min_score
     except Exception as e:
-        logger.warning(f"Tier B Cross-Encoder prediction failed ({e}), falling back to cache miss")
-        return False, 0.0
+        logger.warning(f"Tier B Cross-Encoder prediction failed ({e}), falling back to lightweight bleed check")
+        score = _lightweight_bleed_score(query, cached_query)
+        return score >= threshold, score
 
 
 async def verify_cache_match(query: str, cached_query: str, threshold: float = 0.75) -> Tuple[bool, float]:
-    """Async wrapper to offload CPU-bound cross-encoder inference from the FastAPI event loop."""
+    """Verify semantic cache match (offloads to thread only when neural Cross-Encoder is enabled)."""
+    if getattr(settings, "CACHE_VERIFIER_MODE", "lightweight").lower() != "cross_encoder":
+        return verify_cache_match_sync(query, cached_query, threshold)
     return await asyncio.to_thread(verify_cache_match_sync, query, cached_query, threshold)
 
 
