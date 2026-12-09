@@ -43,11 +43,12 @@ async def chat_endpoint(request: ChatRequest, http_request: Request, user: UserC
                 raise
             raise CopilotError(str(getattr(e, "message", e)), status_code=400)
 
+    enable_web_search = request.enable_web_search if request.enable_web_search is not None else settings.ENABLE_WEB_SEARCH
     session_id, chat_history, summary, standalone_query, speculative_docs = await prepare_chat_context(
         user.user_id, request.session_id, request.query, request.chat_history
     )
 
-    cached = await check_cache(standalone_query)
+    cached = None if enable_web_search else await check_cache(standalone_query)
     if cached:
         latency_ms = round((time.perf_counter() - t_start) * 1000.0, 1)
         log_request_metrics(metrics, route="/chat (cache hit)", sources=len(cached.get("sources", [])), model="semantic_cache")
@@ -75,7 +76,6 @@ async def chat_endpoint(request: ChatRequest, http_request: Request, user: UserC
             similarity=cached.get("similarity"),
         )
 
-    enable_web_search = request.enable_web_search if request.enable_web_search is not None else settings.ENABLE_WEB_SEARCH
     initial_state = {
         "question": standalone_query,
         "chat_history": chat_history,
@@ -165,6 +165,7 @@ async def chat_stream_endpoint(request: ChatRequest, http_request: Request, user
                 raise
             raise CopilotError(str(getattr(e, "message", e)), status_code=400)
 
+    enable_web_search = request.enable_web_search if request.enable_web_search is not None else settings.ENABLE_WEB_SEARCH
     session_id, chat_history, summary, standalone_query, speculative_docs = await prepare_chat_context(
         user.user_id, request.session_id, request.query, request.chat_history
     )
@@ -172,8 +173,9 @@ async def chat_stream_endpoint(request: ChatRequest, http_request: Request, user
     async def token_generator():
         try:
             metrics = RequestMetrics()
-            cached = await check_cache(standalone_query)
+            cached = None if enable_web_search else await check_cache(standalone_query)
             if cached:
+                latency_ms = round((time.perf_counter() - t_start) * 1000.0, 1)
                 log_request_metrics(metrics, route="/chat/stream (cache hit)", sources=len(cached.get("sources", [])), model="semantic_cache")
                 yield cached["answer"]
                 if include_meta:
@@ -181,16 +183,27 @@ async def chat_stream_endpoint(request: ChatRequest, http_request: Request, user
                         "cached": True,
                         "route": "semantic_cache",
                         "confidence": cached.get("confidence", 0.99),
-                        "latency_ms": round((time.perf_counter() - t_start) * 1000.0, 1),
+                        "latency_ms": latency_ms,
                         "cross_encoder_score": cached.get("cross_encoder_score"),
                         "similarity": cached.get("similarity"),
                         "sources": cached.get("sources", []),
                     }
                     yield f"\n__COPILOT_META__{json.dumps(meta_payload)}"
-                asyncio.create_task(save_exchange(user.user_id, session_id, request.query, cached["answer"], cached.get("sources", []), cached.get("confidence", 0.99)))
+                asyncio.create_task(
+                    save_exchange(
+                        user.user_id,
+                        session_id,
+                        request.query,
+                        cached["answer"],
+                        cached.get("sources", []),
+                        cached.get("confidence", 0.99),
+                        cached=True,
+                        route="semantic_cache",
+                        latency_ms=latency_ms,
+                    )
+                )
                 return
 
-            enable_web_search = request.enable_web_search if request.enable_web_search is not None else settings.ENABLE_WEB_SEARCH
             initial_state = {
                 "question": standalone_query,
                 "chat_history": chat_history,
@@ -207,6 +220,7 @@ async def chat_stream_endpoint(request: ChatRequest, http_request: Request, user
             confidence_score = 0.95
             has_streamed_tokens = False
             streamed_text = ""
+            final_generation = ""
 
             with timed_stage(metrics, "rag_workflow_stream"):
                 redis = await get_redis_client()
@@ -225,8 +239,7 @@ async def chat_stream_endpoint(request: ChatRequest, http_request: Request, user
                         if chunk and getattr(chunk, "content", None):
                             has_streamed_tokens = True
                             streamed_text += chunk.content
-                            yield redact_sensitive_data(chunk.content)
-                            await asyncio.sleep(0.005)
+                            yield redact_sensitive_data(chunk.content, use_presidio=False)
                             
                     elif kind == "on_chain_end":
                         output = event.get("data", {}).get("output")
@@ -250,9 +263,13 @@ async def chat_stream_endpoint(request: ChatRequest, http_request: Request, user
                                 run_count = int(output["run_count"])
                             if "confidence_score" in output and output["confidence_score"] is not None:
                                 confidence_score = float(output["confidence_score"])
+                            if "generation" in output and isinstance(output["generation"], str) and output["generation"]:
+                                final_generation = output["generation"]
 
             if not has_streamed_tokens:
-                if not documents:
+                if final_generation:
+                    fallback_msg = redact_sensitive_data(final_generation)
+                elif not documents:
                     fallback_msg = "I am sorry, no reliable matching documentation was found."
                 else:
                     fallback_msg = "I am sorry, I could not generate a response based on the available documentation."

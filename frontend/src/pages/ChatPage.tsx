@@ -8,6 +8,7 @@ import { getSessionMessages } from '@/api/sessions'
 
 export default function ChatPage() {
   const [sessionId, setSessionId] = useState(() => uuidv4())
+  const [webSearchEnabled, setWebSearchEnabled] = useState(false)
   const { messages, setMessages, isStreaming, sendMessage, stopGeneration, clearMessages } = useChat(sessionId)
   const bottomRef = useRef<HTMLDivElement>(null)
 
@@ -70,7 +71,7 @@ export default function ChatPage() {
               ].map((item) => (
                 <button
                   key={item.query}
-                  onClick={() => sendMessage(item.query)}
+                  onClick={() => sendMessage(item.query, webSearchEnabled)}
                   className="text-left px-3.5 py-2.5 rounded-xl border border-zinc-800 bg-zinc-950/70 text-zinc-300 hover:text-white hover:border-yellow-400/50 hover:bg-yellow-400/5 transition-all"
                 >
                   <span className="block text-[10px] uppercase tracking-wider font-semibold text-yellow-400 mb-0.5">
@@ -101,6 +102,8 @@ export default function ChatPage() {
           onSend={sendMessage}
           onStop={stopGeneration}
           isStreaming={isStreaming}
+          webSearchEnabled={webSearchEnabled}
+          onToggleWebSearch={setWebSearchEnabled}
         />
       </div>
     </AppLayout>

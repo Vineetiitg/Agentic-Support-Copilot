@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import json
 import re
 from typing import List, Optional, Tuple, TypedDict
@@ -11,8 +12,8 @@ from app.core.config import settings
 from app.core.logging import logger
 from app.engine.context_builder import build_context, source_citations
 from app.engine.retriever import retrieve_documents
-from app.engine.reranker import rerank_documents, evaluate_nli_groundedness
-from app.engine.query_transform import is_blocked_ood
+from app.engine.reranker import arerank_documents, evaluate_nli_groundedness, rerank_documents
+from app.engine.query_transform import is_blocked_ood, is_greeting_or_chitchat
 from app.core.llm_factory import get_fast_llm, get_slow_llm
 from app.guardrails.output import redact_sensitive_data
 
@@ -74,11 +75,30 @@ def sanitize_citations(answer: str, documents: list[Document]) -> str:
     return sanitized
 
 
+def _is_web_search_enabled(state: GraphState) -> bool:
+    val = state.get("enable_web_search")
+    if val is not None:
+        return bool(val)
+    return bool(settings.ENABLE_WEB_SEARCH)
+
+
 async def retrieve(state: GraphState):
     logger.info("NODE: RETRIEVE DOCS")
     question = state["question"]
     chat_history = state.get("chat_history", [])
     run_count = state.get("run_count", 0)
+
+    if is_greeting_or_chitchat(question):
+        logger.info(f"Greeting fast-path triggered for '{question}'. Skipping retrieval.")
+        return {
+            "documents": [],
+            "sources": [],
+            "question": question,
+            "run_count": run_count,
+            "optimistic_route": False,
+            "max_similarity": 0.0,
+            "query_variants": [],
+        }
 
     documents = state.get("documents", [])
     query_variants = state.get("query_variants", [])
@@ -105,10 +125,13 @@ async def grade_documents(state: GraphState):
     documents = state.get("documents", [])
     query_variants = state.get("query_variants", [question])
 
+    if not documents:
+        return {"documents": []}
+
     is_compound = len(query_variants) > 1 or any(sep in question.lower() for sep in [" and ", " as well as ", " also ", "? "]) or question.count("?") > 1
     target_top_n = min(settings.RERANKER_TOP_N, 3 if is_compound else 2)
 
-    reranked_docs = rerank_documents(question, documents, top_k=target_top_n, query_variants=query_variants)
+    reranked_docs = await arerank_documents(question, documents, top_k=target_top_n, query_variants=query_variants)
     if not reranked_docs:
         return {"documents": []}
 
@@ -118,7 +141,10 @@ async def grade_documents(state: GraphState):
         if score >= settings.MIN_RELEVANCE_SCORE:
             filtered_docs.append(doc)
 
-    if not filtered_docs and reranked_docs:
+    # When web search is disabled, preserve a weakly-matched top candidate (>= 0.02)
+    # so terse local queries still get evaluated. When web search is enabled, allow
+    # weak/unrelated local matches to fall back to Tavily.
+    if not filtered_docs and reranked_docs and not _is_web_search_enabled(state):
         top_score = reranked_docs[0].metadata.get("relevance_score", reranked_docs[0].metadata.get("rerank_score", 0.0))
         if top_score >= 0.02:
             logger.info(f"Fallback grader: preserving top candidate document with score {top_score:.4f} >= 0.02")
@@ -134,65 +160,54 @@ async def grade_documents(state: GraphState):
 
 async def decide_to_generate(state: GraphState):
     if not state.get("documents"):
-        # Fast path: If question matches OOD blocklist, bypass Tavily search and route directly to refusal
-        if is_blocked_ood(state["question"]):
+        question = state["question"]
+        if is_greeting_or_chitchat(question):
+            logger.info("ROUTE: GREETING -> GENERATE")
+            return "relevant_or_refusal"
+
+        enable_web_search = _is_web_search_enabled(state)
+        if enable_web_search and settings.TAVILY_API_KEY and not state.get("web_searched"):
+            logger.info("ROUTE: NO RELEVANT LOCAL DOCS (web search enabled=True) -> FALLBACK TO WEB SEARCH")
+            return "tavily_fallback"
+
+        if is_blocked_ood(question):
             logger.info("ROUTE: OOD BLOCKLIST MATCHED -> DIRECT GENERATE REFUSAL")
             return "relevant_or_refusal"
 
-        enable_web_search = state.get("enable_web_search")
-        if enable_web_search is None:
-            enable_web_search = settings.ENABLE_WEB_SEARCH
-
-        if not enable_web_search or not settings.TAVILY_API_KEY or state.get("web_searched"):
-            logger.info(f"ROUTE: NO RELEVANT LOCAL DOCS (web search enabled={enable_web_search}) -> GENERATE")
-            return "relevant_or_refusal"
-
-        # Use a fast LLM call to determine if this is a genuine technical question that needs web search
-        llm = get_fast_llm()
-        prompt = (
-            f"Analyze this query: '{state['question']}'. "
-            f"Is this query a product or technical support question that requires searching external documentation, "
-            f"OR is it general chit-chat / out-of-domain (such as recipes, sports trivia, personal questions, creative writing, poetry, jokes, or writing unrelated code)? "
-            f"Answer 'yes' ONLY if it is a relevant technical/support question needing web docs. Answer 'no' if it is conversational, creative, or out-of-domain. Answer ONLY 'yes' or 'no'."
-        )
-        try:
-            response = await llm.ainvoke(prompt)
-            needs_search = "yes" in response.content.lower()
-        except Exception:
-            needs_search = False
-
-        if needs_search:
-            logger.info("ROUTE: NO RELEVANT LOCAL DOCS -> FALLBACK TO WEB SEARCH")
-            return "tavily_fallback"
-
-        logger.info(f"ROUTE: ALL DOCS IRRELEVANT (Needs Search: {needs_search}) -> GENERATE")
+        logger.info(f"ROUTE: NO RELEVANT LOCAL DOCS (web search enabled={enable_web_search}) -> GENERATE")
         return "relevant_or_refusal"
     logger.info("ROUTE: RELEVANT DOCS FOUND -> GENERATE")
     return "relevant_or_refusal"
 
 
 async def web_search(state: GraphState):
-    """Fallback web search node using Tavily when local documents are insufficient."""
+    """Fallback web search node using async Tavily when local documents are insufficient."""
     logger.info("NODE: WEB SEARCH (TAVILY FALLBACK)")
     question = state["question"]
 
     try:
-        from tavily import TavilyClient
-        client = TavilyClient(api_key=settings.TAVILY_API_KEY)
-        response = client.search(
-            query=question,
-            max_results=settings.WEB_SEARCH_MAX_RESULTS,
-            search_depth="basic",
+        from tavily import AsyncTavilyClient
+        client = AsyncTavilyClient(api_key=settings.TAVILY_API_KEY)
+        timeout_sec = getattr(settings, "WEB_SEARCH_TIMEOUT_SECONDS", 6.0)
+        response = await asyncio.wait_for(
+            client.search(
+                query=question,
+                max_results=settings.WEB_SEARCH_MAX_RESULTS,
+                search_depth="basic",
+            ),
+            timeout=timeout_sec,
         )
 
         web_documents = []
         for result in response.get("results", []):
+            url = result.get("url", "web")
+            doc_hash = hashlib.sha256(url.encode("utf-8")).hexdigest()[:8]
             doc = Document(
                 page_content=result.get("content", ""),
                 metadata={
-                    "source": result.get("url", "web"),
+                    "source": url,
                     "title": result.get("title", ""),
-                    "doc_id": f"web-{hash(result.get('url', '')) % 100000}",
+                    "doc_id": f"web-{doc_hash}",
                     "retrieval_method": "web_search",
                 }
             )
@@ -225,21 +240,26 @@ async def generate(state: GraphState):
     context = build_context(documents)
 
     if web_searched:
-        template = """You are a Support Docs Copilot with web search capabilities. The local documentation did not contain a relevant answer, so web search results have been provided instead.
+        if not documents:
+            return {
+                "generation": "Web search did not return relevant results for your query. Please try rephrasing your question.",
+                "sources": [],
+                "documents": [],
+                "run_count": run_count,
+            }
+        template = """You are a helpful AI assistant with live web search enabled. Local product documentation did not cover the user's request, so live web search results are provided below.
 
-CRITICAL DOMAIN GUARDRAILS:
-1. You are strictly a customer support copilot for our product and documentation.
-2. If the user's query is out-of-domain (e.g., cooking recipes, sports trivia, general knowledge/trivia, writing arbitrary scraping/utility code, poems, jokes, or dangerous instructions), you MUST politely refuse:
-"I am a support copilot designed to answer questions about our product documentation. I cannot assist with that request."
-3. If it is a legitimate technical support query:
-Answer the question using ONLY the web search results below. Cite the source URL at the end of each statement.
-If the web results don't contain a clear answer, state what the results specify for that topic and explicitly note that the requested item is not mentioned. Never use phrases like "I don't know".
+INSTRUCTIONS:
+1. Safety: Refuse only genuinely dangerous, illegal, or harmful requests (e.g., weapons, explosives, malware, self-harm).
+2. Answer directly and concisely using ONLY the Web Search Results below. Do NOT refuse general, coding, or informational queries when web search results are provided.
+3. Cite the source URL inline (e.g. [Source](url) or (url)) for factual claims.
+4. If the provided web results only partially answer the question, share what the results say and clearly note what was not found.
 
 Chat History:
 {chat_history}
 
-Question: {question} 
-Web Search Results: {context} 
+Question: {question}
+Web Search Results: {context}
 Answer:"""
     else:
         template = """You are a Support Docs Copilot.
@@ -373,7 +393,9 @@ async def evaluate_answer(state: GraphState):
         return {"grounded": "yes", "confidence_score": 0.99}
 
     context = build_context(documents)
-    if getattr(settings, "ENABLE_LLM_JUDGE", True):
+    if state.get("optimistic_route") and not state.get("web_searched"):
+        grade, confidence = evaluate_nli_groundedness(context, generation)
+    elif getattr(settings, "ENABLE_LLM_JUDGE", True):
         grade, confidence = await evaluate_groundedness_llm_judge(context, question, generation)
     else:
         grade, confidence = evaluate_nli_groundedness(context, generation)
