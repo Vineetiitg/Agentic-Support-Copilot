@@ -224,6 +224,12 @@ async def web_search(state: GraphState):
         return {"documents": [], "web_searched": True}
 
 
+STATIC_OOD_REFUSAL = (
+    "I am a support copilot designed to answer questions about our product documentation. "
+    "I cannot assist with that request."
+)
+
+
 async def generate(state: GraphState):
     logger.info("NODE: GENERATE ANSWER")
     question = state["question"]
@@ -232,6 +238,15 @@ async def generate(state: GraphState):
     summary = state.get("summary", "")
     run_count = state.get("run_count", 0) + 1
     web_searched = state.get("web_searched", False)
+
+    if not web_searched and not documents and not _is_web_search_enabled(state) and is_blocked_ood(question):
+        logger.info("FAST OOD REFUSAL: Returning static refusal without LLM invocation.")
+        return {
+            "generation": STATIC_OOD_REFUSAL,
+            "sources": [],
+            "documents": [],
+            "run_count": run_count,
+        }
 
     history_lines = [f"{msg['role']}: {msg['content']}" for msg in chat_history[-6:]]
     if summary:

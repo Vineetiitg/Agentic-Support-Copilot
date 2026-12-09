@@ -267,8 +267,9 @@ async def chat_stream_endpoint(request: ChatRequest, http_request: Request, user
                                 final_generation = output["generation"]
 
             if not has_streamed_tokens:
+                latency_ms = round((time.perf_counter() - t_start) * 1000.0, 1)
                 if final_generation:
-                    fallback_msg = redact_sensitive_data(final_generation)
+                    fallback_msg = redact_sensitive_data(final_generation, use_presidio=False)
                 elif not documents:
                     fallback_msg = "I am sorry, no reliable matching documentation was found."
                 else:
@@ -279,11 +280,23 @@ async def chat_stream_endpoint(request: ChatRequest, http_request: Request, user
                         "cached": False,
                         "route": "guardrail_refusal",
                         "confidence": 0.0,
-                        "latency_ms": round((time.perf_counter() - t_start) * 1000.0, 1),
+                        "latency_ms": latency_ms,
                         "sources": [],
                     }
                     yield f"\n__COPILOT_META__{json.dumps(meta_payload)}"
-                asyncio.create_task(save_exchange(user.user_id, session_id, request.query, fallback_msg, [], 0.0))
+                asyncio.create_task(
+                    save_exchange(
+                        user.user_id,
+                        session_id,
+                        request.query,
+                        fallback_msg,
+                        [],
+                        0.0,
+                        cached=False,
+                        route="guardrail_refusal",
+                        latency_ms=latency_ms,
+                    )
+                )
                 return
 
             if str(grounded_result).lower() == "no":
