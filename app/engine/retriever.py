@@ -1,12 +1,24 @@
+import asyncio
 import logging
 import re
 from typing import List, Tuple
 
 from langchain_core.documents import Document
+from qdrant_client import models
 
 from app.core.config import settings
+from app.core.dependencies import get_qdrant_client
+from app.engine.document_registry import load_registry
 from app.engine.indexer import open_vector_store
-from app.engine.query_transform import query_variants, is_blocked_ood
+from app.engine.query_transform import is_blocked_ood, is_greeting_or_chitchat, query_variants
+
+try:
+    from langsmith import traceable
+except ImportError:  # pragma: no cover
+    def traceable(*args, **kwargs):
+        def decorator(fn):
+            return fn
+        return decorator
 
 logger = logging.getLogger(__name__)
 
@@ -64,41 +76,115 @@ def reciprocal_rank_fusion(
     return fused_docs
 
 
+@traceable(name="qdrant_vector_search", run_type="retriever")
+async def _search_single_query(qdrant, query_text: str, k: int) -> List[Tuple[Document, float]]:
+    """Run vector similarity search for a single query string."""
+    try:
+        if hasattr(qdrant, "asimilarity_search_with_score"):
+            return await qdrant.asimilarity_search_with_score(query_text, k=k)
+        docs = await qdrant.as_retriever(search_kwargs={"k": k}).ainvoke(query_text)
+        return [(doc, 0.85) for doc in docs]
+    except Exception as exc:
+        logger.warning(f"Qdrant similarity search failed for '{query_text[:60]}': {exc}")
+        return []
+
+
+def _fetch_mentioned_source_docs_sync(question: str) -> List[Tuple[Document, float]]:
+    """Fetch chunks directly when the user names an indexed file (e.g. rest_endpoints_guide.md)."""
+    q_lower = (question or "").lower()
+    if not q_lower:
+        return []
+    try:
+        registry = load_registry()
+    except Exception:
+        return []
+
+    mentioned_sources: list[str] = []
+    for record in registry.values():
+        source = (record.get("source") or "").strip()
+        if not source:
+            continue
+        stem = source.rsplit(".", 1)[0].lower()
+        if source.lower() in q_lower or (len(stem) >= 5 and stem in q_lower):
+            mentioned_sources.append(source)
+
+    if not mentioned_sources:
+        return []
+
+    client = get_qdrant_client()
+    results: List[Tuple[Document, float]] = []
+    for source in mentioned_sources[:2]:
+        try:
+            points, _ = client.scroll(
+                collection_name=settings.COLLECTION_NAME,
+                scroll_filter=models.Filter(
+                    must=[models.FieldCondition(key="metadata.source", match=models.MatchValue(value=source))]
+                ),
+                limit=10,
+                with_payload=True,
+                with_vectors=False,
+            )
+            for point in points:
+                payload = point.payload or {}
+                content = payload.get("page_content", "")
+                metadata = dict(payload.get("metadata") or {})
+                if content:
+                    results.append((Document(page_content=content, metadata=metadata), 0.92))
+        except Exception as exc:
+            logger.debug(f"Metadata source scroll failed for '{source}': {exc}")
+    return results
+
+
 async def retrieve_documents(question: str, chat_history: list[dict] = None, return_variants: bool = False):
-    # 1. Fast OOD blocklist: Return empty immediately for recipes, poems, jokes, scraping
-    if is_blocked_ood(question):
-        logger.info(f"OOD blocklist matched for query: '{question}'. Skipping retrieval.")
+    # 1. Fast greeting & OOD blocklist: skip local retrieval immediately
+    if is_greeting_or_chitchat(question) or is_blocked_ood(question):
+        logger.info(f"Greeting/OOD fast-skip matched for query: '{question}'. Skipping local retrieval.")
         if return_variants:
             return [], [question]
         return []
 
     qdrant = open_vector_store()
-    retriever = get_retriever()
 
     # Check if query is compound / multi-part
     sub_queries = decompose_query(question)
     is_compound = len(sub_queries) > 1 or any(sep in question.lower() for sep in [" and ", " as well as ", " also ", "? "]) or question.count("?") > 1
 
-    # First perform search on the primary question
-    primary_results = []
-    try:
-        if hasattr(qdrant, "asimilarity_search_with_score"):
-            primary_results = await qdrant.asimilarity_search_with_score(question, k=settings.RETRIEVAL_TOP_K)
-        else:
-            primary_results = [(doc, 0.85) for doc in await retriever.ainvoke(question)]
-    except Exception:
-        primary_results = [(doc, 0.85) for doc in await retriever.ainvoke(question)]
+    # Run primary search (and explicit filename lookup if a doc name is mentioned)
+    primary_task = _search_single_query(qdrant, question, settings.RETRIEVAL_TOP_K)
+    source_task = asyncio.to_thread(_fetch_mentioned_source_docs_sync, question)
+    primary_results, mentioned_results = await asyncio.gather(primary_task, source_task)
+
+    if mentioned_results:
+        logger.info(f"Fetched {len(mentioned_results)} chunks via explicit source filename match.")
+        seen_keys: set[str] = set()
+        merged_docs: List[Document] = []
+        for doc, sim in mentioned_results:
+            key = doc.metadata.get("chunk_id") or doc.page_content[:120]
+            if key not in seen_keys:
+                seen_keys.add(key)
+                doc.metadata["similarity_score"] = float(sim)
+                merged_docs.append(doc)
+        for doc, sim in primary_results:
+            key = doc.metadata.get("chunk_id") or doc.page_content[:120]
+            if key not in seen_keys:
+                seen_keys.add(key)
+                doc.metadata["similarity_score"] = float(sim)
+                merged_docs.append(doc)
+        final_docs = merged_docs[:10]
+        if return_variants:
+            return final_docs, [question]
+        return final_docs
 
     top_sim = max([score for _, score in primary_results] + [0.0])
 
-    # For simple single-topic queries with very high confidence match (>= 0.88), skip expansions
-    if top_sim >= 0.88 and not is_compound and primary_results:
-        logger.info(f"Direct retrieval hit very high similarity ({top_sim:.4f} >= 0.88). Skipping query expansion.")
+    # For simple single-topic queries with strong match (>= 0.78), skip expensive LLM query expansion
+    if top_sim >= 0.78 and not is_compound and primary_results:
+        logger.info(f"Direct retrieval hit strong similarity ({top_sim:.4f} >= 0.78). Skipping query expansion.")
         direct_docs = []
         for doc, score in primary_results:
             doc.metadata["similarity_score"] = float(score)
             direct_docs.append(doc)
-        final_docs = direct_docs[:3]
+        final_docs = direct_docs[:4]
         if return_variants:
             return final_docs, [question]
         return final_docs
@@ -115,17 +201,13 @@ async def retrieve_documents(question: str, chat_history: list[dict] = None, ret
         if v not in all_queries:
             all_queries.append(v)
 
-    # Collect ranked lists for each query
+    # Collect ranked lists concurrently for all query variants
     all_ranked_lists = [primary_results]
-    for q in all_queries[1:]:
-        try:
-            if hasattr(qdrant, "asimilarity_search_with_score"):
-                res = await qdrant.asimilarity_search_with_score(q, k=settings.RETRIEVAL_TOP_K)
-            else:
-                res = [(doc, 0.85) for doc in await retriever.ainvoke(q)]
-        except Exception:
-            res = [(doc, 0.85) for doc in await retriever.ainvoke(q)]
-        all_ranked_lists.append(res)
+    if len(all_queries) > 1:
+        extra_lists = await asyncio.gather(
+            *[_search_single_query(qdrant, q, settings.RETRIEVAL_TOP_K) for q in all_queries[1:]]
+        )
+        all_ranked_lists.extend(extra_lists)
 
     fused_docs = reciprocal_rank_fusion(all_ranked_lists)
 

@@ -15,7 +15,10 @@ def get_qdrant_client() -> QdrantClient:
     with _client_lock:
         if _qdrant_client is None:
             if settings.QDRANT_URL:
-                _qdrant_client = QdrantClient(url=settings.QDRANT_URL)
+                _qdrant_client = QdrantClient(
+                    url=settings.QDRANT_URL,
+                    timeout=getattr(settings, "QDRANT_TIMEOUT_SECONDS", 5),
+                )
             else:
                 _qdrant_client = QdrantClient(path=settings.QDRANT_LOCATION)
         return _qdrant_client

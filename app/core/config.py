@@ -41,12 +41,18 @@ class Settings(BaseSettings):
     FLASHRANK_MODEL: str = "ms-marco-TinyBERT-L-2-v2"
 
     # Retrieval Config
-    RETRIEVAL_MODE: str = "dense"
+    RETRIEVAL_MODE: str = "hybrid"
     RETRIEVAL_TOP_K: int = 6
     RERANKER_TOP_N: int = 5
     RERANKER_ENABLED: bool = True
     MIN_RELEVANCE_SCORE: float = 0.20
     MAX_CONTEXT_CHARS: int = 12000
+
+    # Timeouts
+    LLM_TIMEOUT_SECONDS: float = 20.0
+    LLM_CONNECT_TIMEOUT_SECONDS: float = 5.0
+    QDRANT_TIMEOUT_SECONDS: int = 5
+    WEB_SEARCH_TIMEOUT_SECONDS: float = 6.0
 
     # Chunking Config
     CHUNK_SIZE: int = 750

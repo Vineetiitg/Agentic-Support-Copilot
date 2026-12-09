@@ -69,6 +69,10 @@ def chunk_documents(documents: list[Document]) -> list[Document]:
 
     for index, chunk in enumerate(all_chunks):
         source = chunk.metadata.get("source", "unknown")
+        section = chunk.metadata.get("section_path")
+        if source and source != "unknown" and not chunk.page_content.lstrip().startswith("[Document:"):
+            header_tag = f"[Document: {source} | Section: {section}]" if section else f"[Document: {source}]"
+            chunk.page_content = f"{header_tag}\n{chunk.page_content}"
         chunk.metadata["chunk_index"] = index
         chunk.metadata["chunk_id"] = str(
             uuid.uuid5(uuid.NAMESPACE_URL, f"{source}:{index}:{chunk.page_content[:80]}")
