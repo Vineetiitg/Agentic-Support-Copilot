@@ -1,5 +1,4 @@
 """Integration tests for API endpoints."""
-import pytest
 from unittest.mock import patch, AsyncMock
 
 
@@ -9,6 +8,16 @@ class TestHealthEndpoints:
         assert response.status_code == 200
         data = response.json()
         assert data["status"] == "ok"
+
+    def test_metrics_returns_prometheus_exposition(self, test_client):
+        test_client.get("/health")
+        response = test_client.get("/metrics")
+        assert response.status_code == 200
+        assert "text/plain" in response.headers.get("content-type", "")
+        body = response.text
+        assert "copilot_http_requests_total" in body
+        assert "copilot_http_request_duration_seconds" in body
+        assert 'path="/health"' in body
 
 
 class TestAuthEndpoints:

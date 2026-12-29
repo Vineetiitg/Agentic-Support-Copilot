@@ -1,17 +1,20 @@
 import csv
 import os
+import time
 import uuid
 from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from app.core.config import settings
 from app.core.dependencies import check_openrouter, check_qdrant
 from app.core.errors import CopilotError
 from app.core.logging import configure_logging, logger, request_id_var
 from app.engine.semantic_cache import batch_set_cached_answers
+from app.observability.prometheus import normalize_metrics_path, record_http_metrics
 
 # Import routers
 from app.routers import auth, admin, chat, sessions
@@ -86,11 +89,20 @@ app.add_middleware(
 async def request_id_middleware(request: Request, call_next):
     request_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
     token = request_id_var.set(request_id)
+    started = time.perf_counter()
+    status_code = 500
     try:
         response = await call_next(request)
+        status_code = response.status_code
         response.headers["X-Request-ID"] = request_id
         return response
     finally:
+        record_http_metrics(
+            method=request.method,
+            path=normalize_metrics_path(request),
+            status_code=status_code,
+            duration_seconds=time.perf_counter() - started,
+        )
         request_id_var.reset(token)
 
 @app.exception_handler(CopilotError)
@@ -103,6 +115,11 @@ async def copilot_error_handler(request: Request, exc: CopilotError):
 @app.get("/health")
 async def health_endpoint():
     return {"status": "ok", "project": settings.PROJECT_NAME}
+
+
+@app.get("/metrics", include_in_schema=False)
+async def metrics_endpoint():
+    return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 @app.get("/ready")
 async def ready_endpoint():

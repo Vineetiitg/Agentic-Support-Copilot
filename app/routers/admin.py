@@ -6,7 +6,6 @@ from fastapi import APIRouter, Depends, File, UploadFile
 from app.auth.models import UserContext
 from app.auth.security import require_admin, resolve_user
 from app.core.config import settings
-from app.core.errors import CopilotError
 from app.core.logging import logger
 from app.engine.document_registry import load_registry
 from app.engine.ingestion import delete_indexed_document, ingest_documents, reset_index
@@ -186,3 +185,22 @@ async def admin_eval_history_endpoint(limit: int = 20, user: UserContext = Depen
             for r in rows
         ]
     return {"status": "ok", "runs": runs}
+
+
+@router.get("/admin/usage")
+async def admin_usage_endpoint(
+    days: int = 30,
+    exclude_synthetic: bool = True,
+    user: UserContext = Depends(resolve_user),
+):
+    require_admin(user)
+    clamped_days = max(1, min(365, days))
+    from app.services.usage_service import get_usage_summary
+
+    summary = await get_usage_summary(days=clamped_days, exclude_synthetic=exclude_synthetic)
+    return {
+        "status": "ok",
+        "window_days": clamped_days,
+        "exclude_synthetic": exclude_synthetic,
+        "usage": summary,
+    }

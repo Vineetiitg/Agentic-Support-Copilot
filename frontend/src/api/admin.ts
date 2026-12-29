@@ -1,4 +1,5 @@
 import apiClient from './client'
+import type { UsageSummaryResponse } from '@/types/admin'
 
 export async function getDocuments() {
   const res = await apiClient.get('/documents')
@@ -59,6 +60,16 @@ export async function injectMessage(userId: string, sessionId: string, message: 
 
 export async function getTaskStatus(jobId: string) {
   const res = await apiClient.get(`/tasks/status/${jobId}`)
+  return res.data
+}
+
+export async function getUsageSummary(
+  days: number = 30,
+  excludeSynthetic: boolean = true
+): Promise<UsageSummaryResponse> {
+  const res = await apiClient.get('/admin/usage', {
+    params: { days, exclude_synthetic: excludeSynthetic },
+  })
   return res.data
 }
 

@@ -36,11 +36,11 @@ curl http://localhost:8000/ready
 ## Monitoring
 
 - Health: `GET /health`
-- Readiness: `GET /ready`  
-- Metrics: `GET /metrics` (Prometheus format)
+- Readiness: `GET /ready`
+- Metrics: `GET /metrics` (Prometheus exposition format exposed internally on `http://backend:8000/metrics` / `http://localhost:8000/metrics`; public `/api/metrics` returns `403` in Nginx so metrics stay internal)
 
 ## Troubleshooting
 
 **Backend won't start:** Check OPENROUTER_API_KEY is set.
-**Rate limit errors:** Adjust RATE_LIMIT_RPM in .env (default: 30).
+**Rate limit errors:** Adjust `RATE_LIMIT_PER_MINUTE` in `.env` (default: 30).
 **Redis connection failed:** Verify REDIS_URL and REDIS_PASSWORD.
