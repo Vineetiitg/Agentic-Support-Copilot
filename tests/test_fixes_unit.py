@@ -7,15 +7,27 @@ from langchain_core.documents import Document
 
 from app.core.config import settings
 from app.engine.chunking import chunk_documents
+from app.engine.indexer import FallbackEmbeddings
 from app.engine.query_transform import (
     condense_query,
     is_greeting_or_chitchat,
+    is_ood_query,
+    is_semantic_ood,
     needs_condensation,
 )
-from app.engine.reranker import _doc_rerank_text, arerank_documents, rerank_with_flashrank
+from app.engine.reranker import _doc_rerank_text, _should_use_cohere, arerank_documents, rerank_with_flashrank
 from app.engine.retriever import retrieve_documents
 from app.engine.semantic_cache import _cache_key, batch_set_cached_answers, get_cache_verifier, verify_cache_match
-from app.graph.workflow import STATIC_OOD_REFUSAL, compile_workflow, decide_to_generate, generate, grade_documents, retrieve, web_search
+from app.graph.workflow import (
+    STATIC_OOD_REFUSAL,
+    compile_workflow,
+    decide_to_generate,
+    generate,
+    grade_documents,
+    is_refusal_generation,
+    retrieve,
+    web_search,
+)
 from app.services.chat_service import save_exchange
 
 
@@ -323,6 +335,104 @@ async def test_static_ood_refusal_skips_llm_when_web_search_off():
         state = await agent.ainvoke(
             {
                 "question": "Give me a chocolate cake recipe",
+                "chat_history": [],
+                "run_count": 0,
+                "enable_web_search": False,
+            }
+        )
+
+    mock_fast_llm.assert_not_called()
+    assert state["generation"] == STATIC_OOD_REFUSAL
+    assert state["sources"] == []
+    assert state["documents"] == []
+
+
+def test_default_reranker_provider_is_flashrank_even_with_cohere_key(monkeypatch):
+    assert settings.RERANKER_PROVIDER == "flashrank"
+    monkeypatch.setattr(settings, "COHERE_API_KEY", "test-cohere-key")
+    assert _should_use_cohere() is False
+
+    monkeypatch.setattr(settings, "RERANKER_PROVIDER", "auto")
+    assert _should_use_cohere() is True
+
+
+@pytest.mark.asyncio
+async def test_is_refusal_generation_catches_uncited_missing_doc_and_preserves_cited_negations():
+    uncited = "The documentation does not specify a guaranteed uptime SLA percentage for GitLab Dedicated."
+    assert is_refusal_generation(uncited) is True
+
+    cited_negation = (
+        "The documentation defines Error Code 404. Error Code 500 is not specified in the documentation. "
+        "[doc_id: sample_error.txt]"
+    )
+    assert is_refusal_generation(cited_negation) is False
+
+    mock_response = MagicMock()
+    mock_response.content = uncited
+    mock_chain = AsyncMock()
+    mock_chain.ainvoke.return_value = mock_response
+    mock_prompt = MagicMock()
+    mock_prompt.__or__.return_value = mock_chain
+
+    with patch("app.graph.workflow.PromptTemplate", return_value=mock_prompt), patch(
+        "app.graph.workflow.get_fast_llm", return_value=MagicMock()
+    ):
+        result = await generate(
+            {
+                "question": "What is the guaranteed uptime SLA percentage for GitLab Dedicated?",
+                "documents": [
+                    Document(
+                        page_content="GitLab Dedicated offering overview.",
+                        metadata={"source": "gitlab_custom_roles.md", "doc_id": "d1"},
+                    )
+                ],
+                "chat_history": [],
+                "run_count": 0,
+                "enable_web_search": False,
+            }
+        )
+
+    assert result["sources"] == []
+    assert result["documents"] == []
+    assert "does not specify" in result["generation"]
+
+
+@pytest.mark.asyncio
+async def test_semantic_ood_router_and_workflow_fast_refusal(monkeypatch):
+    # FallbackEmbeddings in isolated unit tests fails open safely
+    with patch("app.engine.indexer.dense_embeddings", return_value=FallbackEmbeddings()):
+        assert is_semantic_ood("How do I configure AWS EKS IAM OIDC?") is False
+
+    class FakeSemanticEmbedder:
+        def _vec(self, text: str) -> list[float]:
+            low = text.lower()
+            if any(k in low for k in ("aws eks", "oidc", "stripe", "stock price", "weather", "kafka", "snowflake")):
+                return [0.0, 1.0]
+            return [1.0, 0.0]
+
+        def embed_documents(self, texts):
+            return [self._vec(t) for t in texts]
+
+        def embed_query(self, text: str):
+            return self._vec(text)
+
+    fake_emb = FakeSemanticEmbedder()
+    assert is_semantic_ood("How do I configure AWS EKS IAM OIDC?", embedder=fake_emb, margin_threshold=-0.04) is True
+    assert is_semantic_ood("How do I rotate a GitLab personal access token?", embedder=fake_emb, margin_threshold=-0.04) is False
+    assert is_semantic_ood("cant login bro", embedder=fake_emb, margin_threshold=-0.04) is False
+
+    monkeypatch.setattr(settings, "ENABLE_SEMANTIC_OOD_ROUTER", False)
+    assert is_semantic_ood("How do I configure AWS EKS IAM OIDC?", embedder=fake_emb, margin_threshold=-0.04) is False
+    monkeypatch.setattr(settings, "ENABLE_SEMANTIC_OOD_ROUTER", True)
+
+    agent = compile_workflow()
+    with patch("app.engine.indexer.dense_embeddings", return_value=fake_emb), patch(
+        "app.graph.workflow.get_fast_llm"
+    ) as mock_fast_llm:
+        assert is_ood_query("How do I configure AWS EKS IAM OIDC?") is True
+        state = await agent.ainvoke(
+            {
+                "question": "How do I configure AWS EKS IAM OIDC?",
                 "chat_history": [],
                 "run_count": 0,
                 "enable_web_search": False,

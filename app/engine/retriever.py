@@ -10,7 +10,7 @@ from app.core.config import settings
 from app.core.dependencies import get_qdrant_client
 from app.engine.document_registry import load_registry
 from app.engine.indexer import open_vector_store
-from app.engine.query_transform import is_blocked_ood, is_greeting_or_chitchat, query_variants
+from app.engine.query_transform import is_greeting_or_chitchat, is_ood_query, query_variants
 
 try:
     from langsmith import traceable
@@ -136,8 +136,8 @@ def _fetch_mentioned_source_docs_sync(question: str) -> List[Tuple[Document, flo
 
 
 async def retrieve_documents(question: str, chat_history: list[dict] = None, return_variants: bool = False):
-    # 1. Fast greeting & OOD blocklist: skip local retrieval immediately
-    if is_greeting_or_chitchat(question) or is_blocked_ood(question):
+    # 1. Fast greeting & OOD gate: skip local retrieval immediately
+    if is_greeting_or_chitchat(question) or is_ood_query(question):
         logger.info(f"Greeting/OOD fast-skip matched for query: '{question}'. Skipping local retrieval.")
         if return_variants:
             return [], [question]

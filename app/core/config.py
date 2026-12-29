@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     # Embeddings & Reranker Config
     DENSE_EMBEDDING_MODEL: str = "BAAI/bge-small-en-v1.5"
     SPARSE_EMBEDDING_MODEL: str = "Qdrant/bm25"
-    RERANKER_PROVIDER: str = "auto"  # "auto" (cohere if key present else flashrank), "cohere", "flashrank"
+    RERANKER_PROVIDER: str = "flashrank"  # "flashrank" (fast local ONNX, t2.micro safe), "cohere", or "auto"
     RERANKER_MODEL: str = "rerank-english-v3.0"
     FLASHRANK_MODEL: str = "ms-marco-TinyBERT-L-2-v2"
 
@@ -72,11 +72,17 @@ class Settings(BaseSettings):
     LLAMA_GUARD_API_URL: str = "https://api.groq.com/openai/v1/chat/completions"
     LLAMA_GUARD_MODEL: str = "llama-guard-3-8b"
     LLAMA_GUARD_API_KEY: str = ""
-    ENABLE_PRESIDIO: bool = True
+    ENABLE_PII_REDACTION: bool = True
+    PII_ALLOWLIST: list[str] = ["support@example.com", "1-800-555-0199"]
     ENABLE_RAG_EVAL: bool = False
     ENABLE_LLM_JUDGE: bool = True
     ENABLE_NLI_GROUNDEDNESS: bool = False
     NLI_MODEL: str = "cross-encoder/nli-deberta-v3-xsmall"
+    ENABLE_SEMANTIC_OOD_ROUTER: bool = True
+    SEMANTIC_OOD_MARGIN: float = -0.04
+    ENABLE_SEMANTIC_INJECTION_GUARD: bool = True
+    SEMANTIC_INJECTION_MIN_SIM: float = 0.68
+    SEMANTIC_INJECTION_MARGIN: float = 0.06
     MAX_QUERY_LENGTH: int = 2000
     RATE_LIMIT_PER_MINUTE: int = 30
     

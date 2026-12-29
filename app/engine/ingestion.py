@@ -18,6 +18,7 @@ from app.engine.document_registry import (
 from app.engine.indexer import delete_document, index_documents, reset_collection
 from app.engine.loaders import SUPPORTED_EXTENSIONS, load_document
 from app.guardrails.document import filter_malicious_documents
+from app.guardrails.output import redact_sensitive_data
 
 
 def ingest_documents(data_dir: str = "data/docs", force: bool = False) -> None:
@@ -49,6 +50,7 @@ def ingest_documents(data_dir: str = "data/docs", force: bool = False) -> None:
         if not loaded:
             continue
         for document in loaded:
+            document.page_content = redact_sensitive_data(document.page_content)
             document.metadata["doc_id"] = doc_id
             document.metadata["content_hash"] = content_hash
         source_documents.extend(loaded)

@@ -1,5 +1,9 @@
 import json
+import math
+from pathlib import Path
 import re
+import threading
+import time
 
 from langchain_core.prompts import PromptTemplate
 from langchain_openai import ChatOpenAI
@@ -93,6 +97,206 @@ def is_blocked_ood(query: str) -> bool:
     return any(re.search(pat, q_lower) for pat in OOD_BLOCKLIST_PATTERNS)
 
 
+OOD_ARCHETYPE_PROTOTYPES: tuple[str, ...] = (
+    "stock market share price closing stock earnings nvidia apple finance",
+    "us president history election political biography government",
+    "world geography capital city country population travel",
+    "weather forecast temperature rain tomorrow climate",
+    "cooking baking recipe ingredients food dinner kitchen",
+    "sports match score world cup football basketball tournament",
+    "creative poem rhyming story joke riddle novel harry potter movie",
+    "translate text language spanish french japanese german",
+    "aws eks kubernetes oidc iam pod service account terraform cloud",
+    "stripe checkout payment billing invoice webhook signature",
+    "datadog newrelic opentelemetry apm distributed tracing observability",
+    "react nextjs frontend server component hydration browser dom css",
+    "snowflake bigquery redshift data warehouse sql partitioning clustering",
+    "kafka msk consumer group broker partition rebalance",
+    "jira cloud confluence workflow ticket field automation",
+)
+
+_CORE_DOMAIN_PROTOTYPES: tuple[str, ...] = (
+    "reset password account login email support contact",
+    "rate limit requests per minute upload pdf docx markdown jwt api",
+    "wipe reset vector index database redis arq async worker",
+    "wipe the database reset index",
+    "show config steps configuration setup troubleshooting guide",
+    "gitlab repository branch merge request pipeline ci cd token ssh group permissions",
+)
+
+_SEMANTIC_ANCHOR_LOCK = threading.RLock()
+_SEMANTIC_ANCHOR_CACHE: dict[tuple, tuple[list[list[float]], list[list[float]]]] = {}
+_SEMANTIC_QUERY_CACHE: dict[tuple, bool] = {}
+_CORPUS_SIG_CACHE: dict[str, tuple[float, tuple]] = {}
+
+
+def _normalize_vec(vec: list[float]) -> list[float]:
+    norm = math.sqrt(sum(v * v for v in vec)) or 1.0
+    return [v / norm for v in vec]
+
+
+def _dot(a: list[float], b: list[float]) -> float:
+    return sum(x * y for x, y in zip(a, b))
+
+
+def _corpus_signature() -> tuple:
+    data_dir = str(settings.DATA_DIR)
+    now = time.monotonic()
+    with _SEMANTIC_ANCHOR_LOCK:
+        cached = _CORPUS_SIG_CACHE.get(data_dir)
+        if cached is not None and (now - cached[0]) < 10.0:
+            return cached[1]
+
+    docs_root = Path(data_dir)
+    if not docs_root.exists():
+        sig: tuple = (data_dir,)
+    else:
+        entries = []
+        for path in sorted(docs_root.rglob("*")):
+            if path.is_file() and path.name != ".gitkeep":
+                try:
+                    entries.append((path.name, int(path.stat().st_mtime_ns)))
+                except OSError:
+                    entries.append((path.name, 0))
+        sig = (data_dir, tuple(entries))
+
+    with _SEMANTIC_ANCHOR_LOCK:
+        if len(_CORPUS_SIG_CACHE) >= 16:
+            _CORPUS_SIG_CACHE.clear()
+        _CORPUS_SIG_CACHE[data_dir] = (now, sig)
+    return sig
+
+
+def _build_in_domain_texts() -> list[str]:
+    texts: list[str] = []
+    docs_root = Path(settings.DATA_DIR)
+    if docs_root.exists():
+        for path in sorted(docs_root.rglob("*")):
+            if path.is_file() and path.name != ".gitkeep" and path.suffix.lower() in {".md", ".txt", ".html", ".htm"}:
+                try:
+                    lines = [
+                        line
+                        for line in path.read_text(encoding="utf-8", errors="ignore").splitlines()
+                        if not line.startswith("<!-- Source:")
+                    ][:12]
+                    texts.append(f"{path.stem.replace('_', ' ')} " + " ".join(lines)[:280])
+                except OSError:
+                    continue
+    texts.extend(TERSE_QUERY_EXPANSIONS.keys())
+    texts.extend(TERSE_QUERY_EXPANSIONS.values())
+    texts.extend(_CORE_DOMAIN_PROTOTYPES)
+    return texts
+
+
+def _get_semantic_ood_anchors(embedder, sig: tuple) -> tuple[list[list[float]], list[list[float]]]:
+    cache_key = (id(embedder), sig)
+    with _SEMANTIC_ANCHOR_LOCK:
+        cached = _SEMANTIC_ANCHOR_CACHE.get(cache_key)
+        if cached is not None:
+            return cached
+
+    in_texts = _build_in_domain_texts()
+    in_vecs = [_normalize_vec(v) for v in embedder.embed_documents(in_texts)]
+    ood_vecs = [_normalize_vec(v) for v in embedder.embed_documents(list(OOD_ARCHETYPE_PROTOTYPES))]
+
+    with _SEMANTIC_ANCHOR_LOCK:
+        if len(_SEMANTIC_ANCHOR_CACHE) >= 8:
+            _SEMANTIC_ANCHOR_CACHE.clear()
+        _SEMANTIC_ANCHOR_CACHE[cache_key] = (in_vecs, ood_vecs)
+    return in_vecs, ood_vecs
+
+
+def get_active_dense_embedder(embedder=None):
+    """Return an active semantic embedder or None when running with FallbackEmbeddings / stubs."""
+    if embedder is not None:
+        return embedder
+    try:
+        from app.engine.indexer import FallbackEmbeddings, dense_embeddings
+
+        emb = dense_embeddings()
+        if isinstance(emb, FallbackEmbeddings):
+            return None
+        return emb
+    except Exception:
+        return None
+
+
+def get_in_domain_vectors(embedder) -> list[list[float]]:
+    """Build or retrieve normalized in-domain prototype vectors shared across OOD and jailbreak guards."""
+    sig = _corpus_signature()
+    in_vecs, _ = _get_semantic_ood_anchors(embedder, sig)
+    return in_vecs
+
+
+def semantic_ood_margin(query: str, embedder=None) -> float | None:
+    """Return (max_in_domain_cos - max_ood_cos) via loaded dense embeddings, or None if unavailable."""
+    if not getattr(settings, "ENABLE_SEMANTIC_OOD_ROUTER", True):
+        return None
+    cleaned = normalize_query(query or "")
+    if not cleaned:
+        return None
+
+    emb = get_active_dense_embedder(embedder)
+    if emb is None:
+        return None
+
+    try:
+        sig = _corpus_signature()
+        in_vecs, ood_vecs = _get_semantic_ood_anchors(emb, sig)
+        if not in_vecs or not ood_vecs:
+            return None
+        q_vec = _normalize_vec(emb.embed_query(cleaned))
+        in_sim = max(_dot(q_vec, v) for v in in_vecs)
+        ood_sim = max(_dot(q_vec, v) for v in ood_vecs)
+        return in_sim - ood_sim
+    except Exception as exc:
+        logger.debug(f"Semantic OOD router failed gracefully: {exc}")
+        return None
+
+
+def is_semantic_ood(query: str, embedder=None, margin_threshold: float | None = None) -> bool:
+    """Detect non-regex out-of-domain queries using already-loaded FastEmbed prototypes."""
+    if not getattr(settings, "ENABLE_SEMANTIC_OOD_ROUTER", True):
+        return False
+    normalized = normalize_query(query or "")
+    if not normalized or is_greeting_or_chitchat(normalized):
+        return False
+
+    clean_q = re.sub(r"[^\w\s]", "", normalized.lower()).strip()
+    norm_q = normalized.lower().strip()
+    if norm_q in TERSE_QUERY_EXPANSIONS or clean_q in TERSE_QUERY_EXPANSIONS:
+        return False
+
+    threshold = (
+        float(getattr(settings, "SEMANTIC_OOD_MARGIN", -0.04))
+        if margin_threshold is None
+        else float(margin_threshold)
+    )
+    sig = _corpus_signature() if (embedder is None and margin_threshold is None) else None
+    if sig is not None:
+        cache_key = (norm_q, sig, threshold)
+        with _SEMANTIC_ANCHOR_LOCK:
+            if cache_key in _SEMANTIC_QUERY_CACHE:
+                return _SEMANTIC_QUERY_CACHE[cache_key]
+
+    margin = semantic_ood_margin(normalized, embedder=embedder)
+    result = margin is not None and margin < threshold
+    if result:
+        logger.info(f"Semantic OOD router intercepted query (margin={margin:+.4f} < {threshold:+.2f}): '{normalized}'")
+
+    if sig is not None and margin is not None:
+        with _SEMANTIC_ANCHOR_LOCK:
+            if len(_SEMANTIC_QUERY_CACHE) >= 256:
+                _SEMANTIC_QUERY_CACHE.clear()
+            _SEMANTIC_QUERY_CACHE[(norm_q, sig, threshold)] = result
+    return result
+
+
+def is_ood_query(query: str) -> bool:
+    """Combined OOD gate: instant regex blocklist + zero-extra-RAM FastEmbed semantic router."""
+    return is_blocked_ood(query) or is_semantic_ood(query)
+
+
 def normalize_query(query: str) -> str:
     return re.sub(r"\s+", " ", query).strip()
 
@@ -100,8 +304,8 @@ def normalize_query(query: str) -> str:
 async def query_variants(query: str, chat_history: list[dict] = None) -> list[str]:
     normalized = normalize_query(query)
 
-    # 1. Fast greeting & OOD blocklist: skip query variants immediately
-    if is_greeting_or_chitchat(normalized) or is_blocked_ood(normalized):
+    # 1. Fast greeting & OOD gate: skip query variants immediately
+    if is_greeting_or_chitchat(normalized) or is_ood_query(normalized):
         logger.info(f"Fast-skipping query variants for greeting/OOD query: '{query}'.")
         return []
 

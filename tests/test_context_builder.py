@@ -1,7 +1,6 @@
 """Unit tests for context building and source citation."""
-import pytest
 from langchain_core.documents import Document
-from app.engine.context_builder import build_context, format_sources, source_citations
+from app.engine.context_builder import build_context, source_citations
 
 
 SAMPLE_DOCS = [

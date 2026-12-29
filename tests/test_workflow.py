@@ -10,7 +10,7 @@ compiles the graph at import time and the pipe operator is hard to intercept.
 """
 
 import pytest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 from langchain_core.documents import Document
 
 
@@ -291,3 +291,90 @@ async def test_workflow_returns_original_question():
         state = await agent.ainvoke(_base_state(question=question))
 
     assert state["question"] == question
+
+
+@pytest.mark.asyncio
+async def test_evaluate_groundedness_llm_judge_uses_slow_llm():
+    """Verify the LLM-as-a-judge step calls get_slow_llm() instead of get_fast_llm()."""
+    from unittest.mock import AsyncMock, MagicMock
+    from langchain_core.messages import AIMessage
+    from app.graph import workflow
+
+    mock_slow_llm = MagicMock()
+    mock_slow_llm.ainvoke = AsyncMock(
+        return_value=AIMessage(content='{"grounded": "no", "confidence": 0.9, "reason": "Unsupported"}')
+    )
+
+    with (
+        patch.object(workflow, "get_slow_llm", return_value=mock_slow_llm) as slow_getter,
+        patch.object(workflow, "get_fast_llm") as fast_getter,
+    ):
+        grade, confidence = await workflow.evaluate_groundedness_llm_judge(
+            "Rate limit is 30 requests per minute.",
+            "What is the rate limit?",
+            "Rate limit is 500 requests per minute.",
+        )
+
+    slow_getter.assert_called_once()
+    fast_getter.assert_not_called()
+    assert grade == "no"
+    assert confidence == 0.9
+
+
+@pytest.mark.asyncio
+async def test_evaluate_answer_calls_llm_judge_for_optimistic_and_verified_routes():
+    """Both optimistic and verified routes must call LLM Judge and fall back to NLI on error/timeout."""
+    from unittest.mock import AsyncMock, MagicMock
+    from langchain_core.messages import AIMessage
+    from app.graph import workflow
+
+    mock_slow = MagicMock()
+    mock_slow.ainvoke = AsyncMock(
+        return_value=AIMessage(content='{"grounded": "yes", "confidence": 0.96, "reason": "Supported"}')
+    )
+
+    for is_optimistic in (True, False):
+        mock_slow.ainvoke.reset_mock()
+        with patch.object(workflow, "get_slow_llm", return_value=mock_slow):
+            res = await workflow.evaluate_answer(
+                {
+                    "question": "How do I reset my password?",
+                    "generation": "Click Forgot Password.",
+                    "documents": SAMPLE_DOCS,
+                    "optimistic_route": is_optimistic,
+                    "web_searched": False,
+                    "run_count": 1,
+                }
+            )
+        mock_slow.ainvoke.assert_called_once()
+        assert res["grounded"] == "yes"
+        assert res["confidence_score"] == 0.96
+
+
+@pytest.mark.asyncio
+async def test_evaluate_answer_falls_back_to_nli_when_judge_times_out():
+    """When Slow LLM Judge errors/times out, evaluate_answer falls back to evaluate_nli_groundedness."""
+    from unittest.mock import AsyncMock, MagicMock
+    from app.graph import workflow
+
+    mock_slow = MagicMock()
+    mock_slow.ainvoke = AsyncMock(side_effect=TimeoutError("Judge timed out"))
+
+    with (
+        patch.object(workflow, "get_slow_llm", return_value=mock_slow),
+        patch.object(workflow, "evaluate_nli_groundedness", return_value=("yes", 0.7)) as nli_mock,
+    ):
+        res = await workflow.evaluate_answer(
+            {
+                "question": "How do I reset my password?",
+                "generation": "Click Forgot Password.",
+                "documents": SAMPLE_DOCS,
+                "optimistic_route": True,
+                "web_searched": False,
+                "run_count": 1,
+            }
+        )
+
+    nli_mock.assert_called_once()
+    assert res["grounded"] == "yes"
+    assert res["confidence_score"] == 0.7

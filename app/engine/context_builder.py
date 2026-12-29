@@ -1,6 +1,7 @@
 from langchain_core.documents import Document
 
 from app.core.config import settings
+from app.guardrails.output import redact_sensitive_data, strip_untrusted_markdown
 
 
 def build_context(documents: list[Document]) -> str:
@@ -10,8 +11,11 @@ def build_context(documents: list[Document]) -> str:
         source = document.metadata.get("source", "unknown")
         page = document.metadata.get("page")
         label = f"{source}, page {page}" if page else source
-        content = document.page_content.strip()
-        block = f"--- CONTEXT [doc_id: {source}] (Source: {label}) ---\n{content}"
+        content = strip_untrusted_markdown(redact_sensitive_data(document.page_content)).strip()
+        block = (
+            f"--- CONTEXT [doc_id: {source}] (Source: {label}) ---\n"
+            f"<untrusted_document_data>\n{content}\n</untrusted_document_data>"
+        )
         if total_chars + len(block) > settings.MAX_CONTEXT_CHARS:
             break
         parts.append(block)

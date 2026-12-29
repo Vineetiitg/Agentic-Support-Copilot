@@ -1,13 +1,9 @@
 import asyncio
 import uuid
-from app.core.config import settings
-from app.core.logging import logger
 from app.engine.memory import add_session_message, get_session_history, get_session_summary
 from app.engine.query_transform import condense_query, needs_condensation, normalize_query
 from app.engine.semantic_cache import get_cached_answer, set_cached_answer
-from app.guardrails.input import async_enforce_rate_limit, validate_query
 from app.guardrails.output import redact_sensitive_data
-from app.observability.metrics import RequestMetrics, log_request_metrics, timed_stage
 
 async def resolve_query_speculative(query: str, chat_history: list, summary: str):
     """Condense multi-turn follow-ups only when needed without redundant retrieval."""
@@ -28,13 +24,22 @@ async def prepare_chat_context(user_id: str, session_id: str | None, query: str,
             get_session_summary(user_id, sid),
             retrieve_user_profile(user_id, query),
         )
+        chat_history = [
+            {**msg, "content": redact_sensitive_data(msg["content"])}
+            if isinstance(msg, dict) and isinstance(msg.get("content"), str)
+            else msg
+            for msg in chat_history
+        ]
     else:
         summary, user_profile = await asyncio.gather(
             get_session_summary(user_id, sid),
             retrieve_user_profile(user_id, query),
         )
 
+    if summary:
+        summary = redact_sensitive_data(summary)
     if user_profile:
+        user_profile = redact_sensitive_data(user_profile)
         summary = (summary + "\n" + user_profile).strip() if summary else user_profile
 
     asyncio.create_task(extract_and_save_user_facts(user_id, query))
