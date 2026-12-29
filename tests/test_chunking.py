@@ -1,5 +1,4 @@
 """Unit tests for document chunking logic."""
-import pytest
 from langchain_core.documents import Document
 from app.engine.chunking import chunk_documents
 

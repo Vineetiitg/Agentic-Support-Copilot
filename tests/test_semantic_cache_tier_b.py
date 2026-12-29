@@ -3,9 +3,7 @@ import json
 from unittest.mock import AsyncMock, patch
 from app.engine.semantic_cache import (
     get_cached_answer,
-    set_cached_answer,
     verify_cache_match,
-    cosine_similarity,
 )
 from app.engine.indexer import dense_embeddings
 

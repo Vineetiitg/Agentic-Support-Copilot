@@ -2,10 +2,8 @@ import asyncio
 import json
 import logging
 import time
-import uuid
 from typing import Any, Dict, List, Optional
 from langchain_core.prompts import PromptTemplate
-from app.core.config import settings
 from app.core.llm_factory import get_query_llm
 from app.core.queue import get_redis_client
 
@@ -40,6 +38,7 @@ async def _persist_message_to_db(
                     updated_at=datetime.now(timezone.utc),
                 )
                 db.add(sess)
+                await db.flush()
             else:
                 sess.last_preview = preview
                 sess.updated_at = datetime.now(timezone.utc)

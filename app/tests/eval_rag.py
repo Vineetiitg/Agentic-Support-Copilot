@@ -2,7 +2,6 @@ import re
 import argparse
 import asyncio
 import csv
-import json
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -52,9 +51,6 @@ async def run_local_evaluation(
     answers = []
     contexts = []
     ground_truths = []
-
-    from app.engine.semantic_cache import get_cached_answer, set_cached_answer
-    from langchain_core.documents import Document
 
     for row in rows:
         started = perf_counter()

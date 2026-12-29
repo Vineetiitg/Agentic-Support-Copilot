@@ -1,5 +1,4 @@
 """Unit tests for the reranker module."""
-import pytest
 from unittest.mock import patch, MagicMock
 from langchain_core.documents import Document
 from app.engine.reranker import rerank_documents, evaluate_nli_groundedness

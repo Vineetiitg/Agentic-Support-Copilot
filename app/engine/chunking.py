@@ -65,7 +65,7 @@ def chunk_documents(documents: list[Document]) -> list[Document]:
             except Exception:
                 pass
 
-        all_chunks.extend(text_splitter.split_documents([doc]))
+        all_chunks.extend(text_splitter.split_documents([doc])) 
 
     for index, chunk in enumerate(all_chunks):
         source = chunk.metadata.get("source", "unknown")
