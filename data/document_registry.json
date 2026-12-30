@@ -1,58 +1,554 @@
 {
+  "012883b9-e158-56c5-b038-9444b909a0c1": {
+    "chunk_count": 18,
+    "content_hash": "e1a7310e8f388d44016b06382094a808ea4e6dfbba9c46127881a0bac762230b",
+    "doc_id": "012883b9-e158-56c5-b038-9444b909a0c1",
+    "ingested_at": "2026-12-29T11:51:43.636603+00:00",
+    "source": "gitlab_scim_setup.md",
+    "source_path": "data/docs/gitlab/gitlab_scim_setup.md"
+  },
+  "0a7363eb-5a6a-5f7e-b22b-cb163cafb135": {
+    "chunk_count": 30,
+    "content_hash": "32f32058ae88a65154d37c42aacea1698c749283058f94e37ef34576c709a6fe",
+    "doc_id": "0a7363eb-5a6a-5f7e-b22b-cb163cafb135",
+    "ingested_at": "2026-12-29T11:51:43.605751+00:00",
+    "source": "gitlab_push_rules.md",
+    "source_path": "data/docs/gitlab/gitlab_push_rules.md"
+  },
+  "0cd0982e-9625-5f13-b8aa-a6204e33eff4": {
+    "chunk_count": 21,
+    "content_hash": "06e8f0a5862c048dfd7d698edcaf1fe86dbd9491543f919400a4686eaceff3e9",
+    "doc_id": "0cd0982e-9625-5f13-b8aa-a6204e33eff4",
+    "ingested_at": "2026-12-29T11:51:43.472472+00:00",
+    "source": "gitlab_ci_variables.md",
+    "source_path": "data/docs/gitlab/gitlab_ci_variables.md"
+  },
+  "0e1c8185-b475-56db-b302-fcb64cd90fa0": {
+    "chunk_count": 7,
+    "content_hash": "4d2291f102d36de10ea6bfb237ed03c5076702d167b52e3c80cdc15615ed9c9d",
+    "doc_id": "0e1c8185-b475-56db-b302-fcb64cd90fa0",
+    "ingested_at": "2026-12-29T11:51:43.609368+00:00",
+    "source": "gitlab_read_only_namespaces.md",
+    "source_path": "data/docs/gitlab/gitlab_read_only_namespaces.md"
+  },
   "0e99a80a-bfd6-557d-914a-6a304441a380": {
     "chunk_count": 2,
     "content_hash": "5bf0b6934589615f4342087d1db4918c48fab950a92dddfc4e189dfaba652f3f",
     "doc_id": "0e99a80a-bfd6-557d-914a-6a304441a380",
-    "ingested_at": "2026-10-31T10:43:32.754210+00:00",
+    "ingested_at": "2026-12-29T11:51:43.686362+00:00",
     "source": "rest_endpoints_guide.md",
     "source_path": "data/docs/rest_endpoints_guide.md"
+  },
+  "11fa139a-fc1d-5cfb-a1a9-554f20fe952a": {
+    "chunk_count": 28,
+    "content_hash": "4c24ed213c727e3bb1568abe1e31c0d752c3a0d59804f29ad20879830d553832",
+    "doc_id": "11fa139a-fc1d-5cfb-a1a9-554f20fe952a",
+    "ingested_at": "2026-12-29T11:51:43.583145+00:00",
+    "source": "gitlab_personal_access_tokens.md",
+    "source_path": "data/docs/gitlab/gitlab_personal_access_tokens.md"
+  },
+  "14dc3b39-2090-5d94-8424-07b1a85aa102": {
+    "chunk_count": 14,
+    "content_hash": "5d76cdb75a91e741fa131d69969d34185058cff7d2df37b0ed4279b06bcce0b4",
+    "doc_id": "14dc3b39-2090-5d94-8424-07b1a85aa102",
+    "ingested_at": "2026-12-29T11:51:43.621842+00:00",
+    "source": "gitlab_revert_changes.md",
+    "source_path": "data/docs/gitlab/gitlab_revert_changes.md"
+  },
+  "174f85a6-9d96-5a3b-a2ba-05a9c5236991": {
+    "chunk_count": 30,
+    "content_hash": "a984ed379719b6e88cc7297d916cc33c776c702ed8a9457a822b51f2a5c970b7",
+    "doc_id": "174f85a6-9d96-5a3b-a2ba-05a9c5236991",
+    "ingested_at": "2026-12-29T11:51:43.613079+00:00",
+    "source": "gitlab_repository_size.md",
+    "source_path": "data/docs/gitlab/gitlab_repository_size.md"
+  },
+  "17feeec8-c874-5b0d-af0c-4dc654bcaa66": {
+    "chunk_count": 30,
+    "content_hash": "1ae682e51bf625e625141914a8f979f3a8dea2a820eb46a88e20623c889d5207",
+    "doc_id": "17feeec8-c874-5b0d-af0c-4dc654bcaa66",
+    "ingested_at": "2026-12-29T11:51:43.465679+00:00",
+    "source": "gitlab_ci_debugging.md",
+    "source_path": "data/docs/gitlab/gitlab_ci_debugging.md"
+  },
+  "1bf170f6-1153-5e2d-96c1-24014811af44": {
+    "chunk_count": 23,
+    "content_hash": "90309e240f06a67a1297d6cc10aa72b2ac751464ca89f2098be7f5ab9a7538b2",
+    "doc_id": "1bf170f6-1153-5e2d-96c1-24014811af44",
+    "ingested_at": "2026-12-29T11:51:43.664094+00:00",
+    "source": "gitlab_two_factor_auth_troubleshooting.md",
+    "source_path": "data/docs/gitlab/gitlab_two_factor_auth_troubleshooting.md"
+  },
+  "1f270de3-ed3a-5e28-a5fc-643873a271c8": {
+    "chunk_count": 24,
+    "content_hash": "bdddfcdcf2593e2ffa52adf21522bd706fe30e24c20708303c8d74585a996dc8",
+    "doc_id": "1f270de3-ed3a-5e28-a5fc-643873a271c8",
+    "ingested_at": "2026-12-29T11:51:43.630170+00:00",
+    "source": "gitlab_saml_group_sync.md",
+    "source_path": "data/docs/gitlab/gitlab_saml_group_sync.md"
   },
   "231677b8-8ff8-5ba2-86ac-aea60873f9b4": {
     "chunk_count": 1,
     "content_hash": "2701ccd046b44681cb6c1ffa96b31418170b350e4d2001395699d5b49a416f30",
     "doc_id": "231677b8-8ff8-5ba2-86ac-aea60873f9b4",
-    "ingested_at": "2026-10-31T10:43:32.751047+00:00",
+    "ingested_at": "2026-12-29T11:51:43.433506+00:00",
     "source": "auth_guide.txt",
     "source_path": "data/docs/auth_guide.txt"
+  },
+  "24bc39a4-d811-54c4-8665-d3b546408424": {
+    "chunk_count": 25,
+    "content_hash": "002984ac30412f35b6dcd77ac5dcb25288990b6ba8a084b4b145b91db251ee39",
+    "doc_id": "24bc39a4-d811-54c4-8665-d3b546408424",
+    "ingested_at": "2026-12-29T11:51:43.495339+00:00",
+    "source": "gitlab_custom_roles.md",
+    "source_path": "data/docs/gitlab/gitlab_custom_roles.md"
+  },
+  "273ccc64-fee4-51b6-8918-29b6bf137206": {
+    "chunk_count": 13,
+    "content_hash": "a99ff4e462a15d571a1945afacb08ae5d9b27e6561b73f28f83444e64a6981cb",
+    "doc_id": "273ccc64-fee4-51b6-8918-29b6bf137206",
+    "ingested_at": "2026-12-29T11:51:43.516006+00:00",
+    "source": "gitlab_file_locks.md",
+    "source_path": "data/docs/gitlab/gitlab_file_locks.md"
+  },
+  "2c97deed-8b40-5d26-80c6-fdcd24ff0a2f": {
+    "chunk_count": 18,
+    "content_hash": "6219c49e16728e30031c9d50aa55251044168d9c69ff5831eb2604e7600634fc",
+    "doc_id": "2c97deed-8b40-5d26-80c6-fdcd24ff0a2f",
+    "ingested_at": "2026-12-29T11:51:43.598506+00:00",
+    "source": "gitlab_protected_tags.md",
+    "source_path": "data/docs/gitlab/gitlab_protected_tags.md"
+  },
+  "2de4ba41-e11b-5a34-b8e1-0bbea98b5e63": {
+    "chunk_count": 11,
+    "content_hash": "1f0baa773ffda3a3d3cb2eb01c005092c17289123d9d7eec14536ab483c95619",
+    "doc_id": "2de4ba41-e11b-5a34-b8e1-0bbea98b5e63",
+    "ingested_at": "2026-12-29T11:51:43.653920+00:00",
+    "source": "gitlab_squash_and_merge.md",
+    "source_path": "data/docs/gitlab/gitlab_squash_and_merge.md"
+  },
+  "3019fac0-ea32-51e3-9e17-7c11faf4ee48": {
+    "chunk_count": 31,
+    "content_hash": "73c526e59f5bdf9966080c55e8c1f6821d4da09c6bf2036803ebecb989d7c6e5",
+    "doc_id": "3019fac0-ea32-51e3-9e17-7c11faf4ee48",
+    "ingested_at": "2026-12-29T11:51:43.671566+00:00",
+    "source": "gitlab_webhooks.md",
+    "source_path": "data/docs/gitlab/gitlab_webhooks.md"
+  },
+  "302f3ef6-e526-50bc-b322-5f8ad250fcd7": {
+    "chunk_count": 21,
+    "content_hash": "03ecb36081d0e59861348583a43b4edbfd9f6852ebdc96a967564a9280336843",
+    "doc_id": "302f3ef6-e526-50bc-b322-5f8ad250fcd7",
+    "ingested_at": "2026-12-29T11:51:43.587514+00:00",
+    "source": "gitlab_project_access_tokens.md",
+    "source_path": "data/docs/gitlab/gitlab_project_access_tokens.md"
+  },
+  "3305f338-b196-5472-be73-891cf8965a3b": {
+    "chunk_count": 7,
+    "content_hash": "097940d3b554f1c9a7da64dfdb7d4f18e85d5990e712a372e93a3e72306ffcd7",
+    "doc_id": "3305f338-b196-5472-be73-891cf8965a3b",
+    "ingested_at": "2026-12-29T11:51:43.562676+00:00",
+    "source": "gitlab_merge_request_drafts.md",
+    "source_path": "data/docs/gitlab/gitlab_merge_request_drafts.md"
+  },
+  "39005c72-0ba5-5b78-b67c-3e24b2bd7662": {
+    "chunk_count": 15,
+    "content_hash": "b0bb42ffbd40a95c9eef854bd922e066af9931fb41ad5fff5b1bfb761d87b0ac",
+    "doc_id": "39005c72-0ba5-5b78-b67c-3e24b2bd7662",
+    "ingested_at": "2026-12-29T11:51:43.503325+00:00",
+    "source": "gitlab_delete_account.md",
+    "source_path": "data/docs/gitlab/gitlab_delete_account.md"
+  },
+  "3b8d6b8b-2e7d-5d60-8c14-8ca13814ec48": {
+    "chunk_count": 28,
+    "content_hash": "99c998601623fdded912428d76681db05e62b522abe5f80284de21a80ecd66bc",
+    "doc_id": "3b8d6b8b-2e7d-5d60-8c14-8ca13814ec48",
+    "ingested_at": "2026-12-29T11:51:43.591658+00:00",
+    "source": "gitlab_project_import_export.md",
+    "source_path": "data/docs/gitlab/gitlab_project_import_export.md"
   },
   "4a3dec53-d73d-56b4-9bbc-d2d4f65c4b50": {
     "chunk_count": 2,
     "content_hash": "1f2bd083342efc7320f3d0c16928799fd6a84e24d596bc49f2962f9967659879",
     "doc_id": "4a3dec53-d73d-56b4-9bbc-d2d4f65c4b50",
-    "ingested_at": "2026-10-31T10:43:32.751696+00:00",
+    "ingested_at": "2026-12-29T11:51:43.437425+00:00",
     "source": "contact_info.html",
     "source_path": "data/docs/contact_info.html"
+  },
+  "4f142f76-ece4-52f3-9fbe-9b36561ed546": {
+    "chunk_count": 20,
+    "content_hash": "3ee3862060c59fd6e28c049a72a57f7735e9781ed30ab90e7623b79ea581b2f7",
+    "doc_id": "4f142f76-ece4-52f3-9fbe-9b36561ed546",
+    "ingested_at": "2026-12-29T11:51:43.558725+00:00",
+    "source": "gitlab_merge_request_auto_merge.md",
+    "source_path": "data/docs/gitlab/gitlab_merge_request_auto_merge.md"
+  },
+  "561e747e-8da8-5717-b07b-4e4c3751b06b": {
+    "chunk_count": 13,
+    "content_hash": "8344febfdd52974762fb326efb4b4d5e062627734f9d29403f69ce1366b26515",
+    "doc_id": "561e747e-8da8-5717-b07b-4e4c3751b06b",
+    "ingested_at": "2026-12-29T11:51:43.675189+00:00",
+    "source": "gitlab_webhooks_troubleshooting.md",
+    "source_path": "data/docs/gitlab/gitlab_webhooks_troubleshooting.md"
+  },
+  "5761a797-e7dc-5813-a7d9-eaab7830f583": {
+    "chunk_count": 12,
+    "content_hash": "0b6691f6f3288f1f6d25fe1e91608247d6570f58a7fdeb43ca67c911de118da8",
+    "doc_id": "5761a797-e7dc-5813-a7d9-eaab7830f583",
+    "ingested_at": "2026-12-29T11:51:43.668179+00:00",
+    "source": "gitlab_user_passwords.md",
+    "source_path": "data/docs/gitlab/gitlab_user_passwords.md"
+  },
+  "584aa619-1e24-51e2-bb56-7b90df2dbc09": {
+    "chunk_count": 28,
+    "content_hash": "ea93140da100cf93d189690d55b5836832f05a89518f16728b629619d8987a10",
+    "doc_id": "584aa619-1e24-51e2-bb56-7b90df2dbc09",
+    "ingested_at": "2026-12-29T11:51:43.461943+00:00",
+    "source": "gitlab_ci_caching.md",
+    "source_path": "data/docs/gitlab/gitlab_ci_caching.md"
+  },
+  "639fef82-e4e5-518b-a9b3-f3a627c0411e": {
+    "chunk_count": 15,
+    "content_hash": "ecefb93129199c475f23bf43accbc830ba8730f21fe68c6f193983d5e5fb1557",
+    "doc_id": "639fef82-e4e5-518b-a9b3-f3a627c0411e",
+    "ingested_at": "2026-12-29T11:51:43.555061+00:00",
+    "source": "gitlab_merge_conflicts.md",
+    "source_path": "data/docs/gitlab/gitlab_merge_conflicts.md"
+  },
+  "6caef71c-6d7a-5fc8-adbc-4434cf8ffd4e": {
+    "chunk_count": 29,
+    "content_hash": "f80188ec331449494c6f647d34fad7438aff704cce9d5c2820c5a6589beb075d",
+    "doc_id": "6caef71c-6d7a-5fc8-adbc-4434cf8ffd4e",
+    "ingested_at": "2026-12-29T11:51:43.548045+00:00",
+    "source": "gitlab_import_export_troubleshooting.md",
+    "source_path": "data/docs/gitlab/gitlab_import_export_troubleshooting.md"
+  },
+  "6f6bfdbb-cd8a-5826-bccd-5101f7d03ee2": {
+    "chunk_count": 32,
+    "content_hash": "9e2a87302dbae30ddcbbf04a2eab9d68331e6b47679b729ff590ebf713120bf5",
+    "doc_id": "6f6bfdbb-cd8a-5826-bccd-5101f7d03ee2",
+    "ingested_at": "2026-12-29T11:51:43.446808+00:00",
+    "source": "gitlab_audit_event_streaming.md",
+    "source_path": "data/docs/gitlab/gitlab_audit_event_streaming.md"
+  },
+  "734bd82a-2c20-5f71-a63e-4413624cfb38": {
+    "chunk_count": 29,
+    "content_hash": "06709cf1907c343fc197d9565b9c6df049385e7d8a80e0f3adee86dd5b482243",
+    "doc_id": "734bd82a-2c20-5f71-a63e-4413624cfb38",
+    "ingested_at": "2026-12-29T11:51:43.639893+00:00",
+    "source": "gitlab_scim_troubleshooting.md",
+    "source_path": "data/docs/gitlab/gitlab_scim_troubleshooting.md"
+  },
+  "743d36ca-429f-5da3-82f7-285aa997d48a": {
+    "chunk_count": 19,
+    "content_hash": "f364fe48b4e792724831b57794ad6bcde516b4032dbeb6238bc15ae5055158ae",
+    "doc_id": "743d36ca-429f-5da3-82f7-285aa997d48a",
+    "ingested_at": "2026-12-29T11:51:43.595004+00:00",
+    "source": "gitlab_protected_branches.md",
+    "source_path": "data/docs/gitlab/gitlab_protected_branches.md"
   },
   "7566b9e6-8a51-5b30-806c-0caed49d29da": {
     "chunk_count": 2,
     "content_hash": "57e217653623b47cd4aba48593f1016dda5b27044f3c405023ebd30e98d6b85c",
     "doc_id": "7566b9e6-8a51-5b30-806c-0caed49d29da",
-    "ingested_at": "2026-10-31T10:43:32.752702+00:00",
+    "ingested_at": "2026-12-29T11:51:43.682455+00:00",
     "source": "redis_worker_architecture.md",
     "source_path": "data/docs/redis_worker_architecture.md"
+  },
+  "7a262ef6-290c-5208-aeab-11f8cae103e4": {
+    "chunk_count": 18,
+    "content_hash": "7496ded672e808f4e08174b8715cde38ad3bb4883f38d26e94a733a2838cf2dc",
+    "doc_id": "7a262ef6-290c-5208-aeab-11f8cae103e4",
+    "ingested_at": "2026-12-29T11:51:43.442180+00:00",
+    "source": "gitlab_active_sessions.md",
+    "source_path": "data/docs/gitlab/gitlab_active_sessions.md"
+  },
+  "81760149-b6cd-521e-8dab-2df2a15f6ca7": {
+    "chunk_count": 20,
+    "content_hash": "5de88b91a3d90d1e3b618b4f0b0f107d7e45f26337cd32326d04ce2aa911388b",
+    "doc_id": "81760149-b6cd-521e-8dab-2df2a15f6ca7",
+    "ingested_at": "2026-12-29T11:51:43.512604+00:00",
+    "source": "gitlab_deploy_tokens.md",
+    "source_path": "data/docs/gitlab/gitlab_deploy_tokens.md"
+  },
+  "83a50a7c-c1f4-53ce-b2d9-0b0b5e47f0a6": {
+    "chunk_count": 25,
+    "content_hash": "44f8e25697b6eeff0d1c26654a263aab4ba7a0f77cdfb43fe40016dbdae29721",
+    "doc_id": "83a50a7c-c1f4-53ce-b2d9-0b0b5e47f0a6",
+    "ingested_at": "2026-12-29T11:51:43.657353+00:00",
+    "source": "gitlab_time_tracking.md",
+    "source_path": "data/docs/gitlab/gitlab_time_tracking.md"
+  },
+  "84a312c7-9218-5d55-82bd-c123bfa42795": {
+    "chunk_count": 14,
+    "content_hash": "1246df11298bbf0e933f0fa789c3845f05b7c7f79c6f83f147f5b8e466f0000f",
+    "doc_id": "84a312c7-9218-5d55-82bd-c123bfa42795",
+    "ingested_at": "2026-12-29T11:51:43.479846+00:00",
+    "source": "gitlab_codeowners.md",
+    "source_path": "data/docs/gitlab/gitlab_codeowners.md"
+  },
+  "88142663-4197-5e67-a2d7-9c365c9f80a7": {
+    "chunk_count": 29,
+    "content_hash": "b955a8dd1502a098a2b34046549f6d4ae51792bdfb216d447c67b347c0d2dc1f",
+    "doc_id": "88142663-4197-5e67-a2d7-9c365c9f80a7",
+    "ingested_at": "2026-12-29T11:51:43.643203+00:00",
+    "source": "gitlab_service_accounts.md",
+    "source_path": "data/docs/gitlab/gitlab_service_accounts.md"
+  },
+  "88f9fcd5-f60c-550a-a5e1-ea64230ed58c": {
+    "chunk_count": 19,
+    "content_hash": "212a37f1ee4746f51cdd0f543c49d87d6ac2780434924d1248804fa05772c4ca",
+    "doc_id": "88f9fcd5-f60c-550a-a5e1-ea64230ed58c",
+    "ingested_at": "2026-12-29T11:51:43.626735+00:00",
+    "source": "gitlab_runners_scope.md",
+    "source_path": "data/docs/gitlab/gitlab_runners_scope.md"
+  },
+  "89ba294c-c013-582b-8db1-9b1e234b0c77": {
+    "chunk_count": 24,
+    "content_hash": "ffd49fb78b0d264d026f0b8740dde71dc7ec3ce198ecbd3f11997861d30ffd9c",
+    "doc_id": "89ba294c-c013-582b-8db1-9b1e234b0c77",
+    "ingested_at": "2026-12-29T11:51:43.519331+00:00",
+    "source": "gitlab_forking_workflow.md",
+    "source_path": "data/docs/gitlab/gitlab_forking_workflow.md"
   },
   "8b14bccb-cce1-5ffd-83a4-728add230e59": {
     "chunk_count": 1,
     "content_hash": "cc9022a0d2d1542547f820ee69c8e67c8ae01d2bc6b6caff4d202a7fbebd0608",
     "doc_id": "8b14bccb-cce1-5ffd-83a4-728add230e59",
-    "ingested_at": "2026-10-31T10:43:32.755221+00:00",
+    "ingested_at": "2026-12-29T11:51:43.690593+00:00",
     "source": "sample_error.txt",
     "source_path": "data/docs/sample_error.txt"
+  },
+  "8eb66b94-36e4-55bd-9898-452812fb8a91": {
+    "chunk_count": 29,
+    "content_hash": "652e158287db22483b230fcaf436f8c61aaa346d984bb150eb7a05fc598bb566",
+    "doc_id": "8eb66b94-36e4-55bd-9898-452812fb8a91",
+    "ingested_at": "2026-12-29T11:51:43.660814+00:00",
+    "source": "gitlab_two_factor_auth.md",
+    "source_path": "data/docs/gitlab/gitlab_two_factor_auth.md"
+  },
+  "8f115176-10a7-54e1-840c-f8f62c1482f2": {
+    "chunk_count": 32,
+    "content_hash": "44a94fdd706e74ee403662b0885ca7383f6b8a32b6823f225085de9438318c27",
+    "doc_id": "8f115176-10a7-54e1-840c-f8f62c1482f2",
+    "ingested_at": "2026-12-29T11:51:43.567511+00:00",
+    "source": "gitlab_merge_request_troubleshooting.md",
+    "source_path": "data/docs/gitlab/gitlab_merge_request_troubleshooting.md"
+  },
+  "958f1bdb-4ff6-5a06-9464-78f719801b47": {
+    "chunk_count": 25,
+    "content_hash": "16d5e34efe72367c870c3b63ac42423c2af3aff5643dfd89be88b24245302720",
+    "doc_id": "958f1bdb-4ff6-5a06-9464-78f719801b47",
+    "ingested_at": "2026-12-29T11:51:43.508210+00:00",
+    "source": "gitlab_deploy_keys.md",
+    "source_path": "data/docs/gitlab/gitlab_deploy_keys.md"
+  },
+  "989811bf-4fdd-5ca7-98bc-5be9209efe67": {
+    "chunk_count": 11,
+    "content_hash": "a75ca0997c08469eb215f83d42b00d52c43264cba653febbee162aaae0400886",
+    "doc_id": "989811bf-4fdd-5ca7-98bc-5be9209efe67",
+    "ingested_at": "2026-12-29T11:51:43.487287+00:00",
+    "source": "gitlab_container_registry_troubleshooting.md",
+    "source_path": "data/docs/gitlab/gitlab_container_registry_troubleshooting.md"
   },
   "9cf79d7b-a692-5100-8512-f28ee9d7a460": {
     "chunk_count": 3,
     "content_hash": "33e461a729d6eeb11a978b08bebab19be6a40ff59998be9bfcb64f2e52339277",
     "doc_id": "9cf79d7b-a692-5100-8512-f28ee9d7a460",
-    "ingested_at": "2026-10-31T10:43:32.752702+00:00",
+    "ingested_at": "2026-12-29T11:51:43.678841+00:00",
     "source": "product_guide.txt",
     "source_path": "data/docs/product_guide.txt"
+  },
+  "a2e6d31b-9496-5b2f-9fa4-ada0f3d2bdf6": {
+    "chunk_count": 9,
+    "content_hash": "3cfc68f17f43e621b03ed055ecd421e99d858d2da3c7198306edac3c46034416",
+    "doc_id": "a2e6d31b-9496-5b2f-9fa4-ada0f3d2bdf6",
+    "ingested_at": "2026-12-29T11:51:43.601806+00:00",
+    "source": "gitlab_public_access.md",
+    "source_path": "data/docs/gitlab/gitlab_public_access.md"
   },
   "af606496-52fb-561c-8a53-177b0ee30a87": {
     "chunk_count": 4,
     "content_hash": "fe0a246045802ebee08d98dc4c1933436f1cdb91dc77c659cee52e32b6cc7e82",
     "doc_id": "af606496-52fb-561c-8a53-177b0ee30a87",
-    "ingested_at": "2026-10-31T10:43:32.750049+00:00",
+    "ingested_at": "2026-12-29T11:51:43.429329+00:00",
     "source": "api_docs.md",
     "source_path": "data/docs/api_docs.md"
+  },
+  "b0a86ede-9c77-5c2a-8ac9-b439ec88f17b": {
+    "chunk_count": 13,
+    "content_hash": "27ba65de24dba77d0d45844d9c6fa3d87e7e7b563fdbaba879b16d52f9749e34",
+    "doc_id": "b0a86ede-9c77-5c2a-8ac9-b439ec88f17b",
+    "ingested_at": "2026-12-29T11:51:43.451530+00:00",
+    "source": "gitlab_audit_events.md",
+    "source_path": "data/docs/gitlab/gitlab_audit_events.md"
+  },
+  "b1137951-ce87-54d1-87a4-fee20191600e": {
+    "chunk_count": 24,
+    "content_hash": "ae1dcd0f7184f49b5bb280697c5dd113ed2a8af916b9ba9782144a80c1f0691b",
+    "doc_id": "b1137951-ce87-54d1-87a4-fee20191600e",
+    "ingested_at": "2026-12-29T11:51:43.576051+00:00",
+    "source": "gitlab_package_registry_supported.md",
+    "source_path": "data/docs/gitlab/gitlab_package_registry_supported.md"
+  },
+  "be593132-8da9-5fc7-8aa7-be46518e3be9": {
+    "chunk_count": 25,
+    "content_hash": "bb40ef69de58e3fa655f39b57607a72bb6d0ce42f375c50ac0b75ea8c3bcafe1",
+    "doc_id": "be593132-8da9-5fc7-8aa7-be46518e3be9",
+    "ingested_at": "2026-12-29T11:51:43.499289+00:00",
+    "source": "gitlab_default_branch.md",
+    "source_path": "data/docs/gitlab/gitlab_default_branch.md"
+  },
+  "bfd70217-e7e4-510a-839f-402ce7502879": {
+    "chunk_count": 26,
+    "content_hash": "48b55d457b9d3baf735731205cf647cda5e0c902d579b0559869d625b8b18749",
+    "doc_id": "bfd70217-e7e4-510a-839f-402ce7502879",
+    "ingested_at": "2026-12-29T11:51:43.579397+00:00",
+    "source": "gitlab_permissions.md",
+    "source_path": "data/docs/gitlab/gitlab_permissions.md"
+  },
+  "c0c50890-1806-5ab1-a6c9-7f77bbacb891": {
+    "chunk_count": 30,
+    "content_hash": "4dad5884529819de81d66b5c50f23de33508c293a46f86e777f190e4416706d5",
+    "doc_id": "c0c50890-1806-5ab1-a6c9-7f77bbacb891",
+    "ingested_at": "2026-12-29T11:51:43.646898+00:00",
+    "source": "gitlab_sharing_projects_groups.md",
+    "source_path": "data/docs/gitlab/gitlab_sharing_projects_groups.md"
+  },
+  "c4d9d98d-71e8-5a0a-8362-522327ea4377": {
+    "chunk_count": 26,
+    "content_hash": "0121ff9db4d78f601d30ba7ccff5d04eaebd0eae33501e7ca2c41ccbc203f9fe",
+    "doc_id": "c4d9d98d-71e8-5a0a-8362-522327ea4377",
+    "ingested_at": "2026-12-29T11:51:43.572017+00:00",
+    "source": "gitlab_notifications.md",
+    "source_path": "data/docs/gitlab/gitlab_notifications.md"
+  },
+  "c864b9e2-e45b-5a84-b96f-ee468afff729": {
+    "chunk_count": 18,
+    "content_hash": "00ddca7f48a06729a293be6aa39c8449880248f1808f9b6d93469ff5d36c258f",
+    "doc_id": "c864b9e2-e45b-5a84-b96f-ee468afff729",
+    "ingested_at": "2026-12-29T11:51:43.458337+00:00",
+    "source": "gitlab_cherry_pick_changes.md",
+    "source_path": "data/docs/gitlab/gitlab_cherry_pick_changes.md"
+  },
+  "ca49bad1-7822-5064-9c36-6426186caa6b": {
+    "chunk_count": 16,
+    "content_hash": "ad7393cd86f1b01c28fed8c898cbf9bbb7cd8c7c4152c5f783f9c39e53696c78",
+    "doc_id": "ca49bad1-7822-5064-9c36-6426186caa6b",
+    "ingested_at": "2026-12-29T11:51:43.469178+00:00",
+    "source": "gitlab_ci_dotenv_variables.md",
+    "source_path": "data/docs/gitlab/gitlab_ci_dotenv_variables.md"
+  },
+  "cb7e64ef-e28e-5e1e-bf64-c3d1558d957b": {
+    "chunk_count": 30,
+    "content_hash": "2cde9c7be40b6ef9eaf81f1c466583a96532c83c2da51e085929314df3924aa8",
+    "doc_id": "cb7e64ef-e28e-5e1e-bf64-c3d1558d957b",
+    "ingested_at": "2026-12-29T11:51:43.533282+00:00",
+    "source": "gitlab_group_manage.md",
+    "source_path": "data/docs/gitlab/gitlab_group_manage.md"
+  },
+  "d4097045-c629-5159-ba84-6b812f0035f9": {
+    "chunk_count": 28,
+    "content_hash": "3d1c58d3d4cc1c2fc5044c1265f109fbc428c1be0d715c0c79b68cdbc9c9496b",
+    "doc_id": "d4097045-c629-5159-ba84-6b812f0035f9",
+    "ingested_at": "2026-12-29T11:51:43.551494+00:00",
+    "source": "gitlab_labels.md",
+    "source_path": "data/docs/gitlab/gitlab_labels.md"
+  },
+  "d6820e5c-d6e2-5d24-a8d0-7b3be1615170": {
+    "chunk_count": 25,
+    "content_hash": "1361985a23deb7eaff00077df9965f306e8546220dfd606c91992943a59da784",
+    "doc_id": "d6820e5c-d6e2-5d24-a8d0-7b3be1615170",
+    "ingested_at": "2026-12-29T11:51:43.529746+00:00",
+    "source": "gitlab_group_access_permissions.md",
+    "source_path": "data/docs/gitlab/gitlab_group_access_permissions.md"
+  },
+  "dba0076f-f79a-5e5f-b885-7d9004611896": {
+    "chunk_count": 27,
+    "content_hash": "4805293adc224a86628b4b69ae3d90189f8da3b0fb301de9e3762c5ee85ecf8d",
+    "doc_id": "dba0076f-f79a-5e5f-b885-7d9004611896",
+    "ingested_at": "2026-12-29T11:51:43.650506+00:00",
+    "source": "gitlab_slack_integration.md",
+    "source_path": "data/docs/gitlab/gitlab_slack_integration.md"
+  },
+  "dd7608e0-d619-564f-8a4b-2f115f280065": {
+    "chunk_count": 6,
+    "content_hash": "2b72c8c6ce328b93f1d8be99d11804eab5ec29ccab0f1129b9afb41777af7172",
+    "doc_id": "dd7608e0-d619-564f-8a4b-2f115f280065",
+    "ingested_at": "2026-12-29T11:51:43.617015+00:00",
+    "source": "gitlab_reserved_names.md",
+    "source_path": "data/docs/gitlab/gitlab_reserved_names.md"
+  },
+  "e10eef4d-88e6-5c01-9c66-bc3fa67e06bf": {
+    "chunk_count": 5,
+    "content_hash": "923c5ec97502c63e1ce0790c04b0f755cd8775d5e124f3fbb860253916221929",
+    "doc_id": "e10eef4d-88e6-5c01-9c66-bc3fa67e06bf",
+    "ingested_at": "2026-12-29T11:51:43.523094+00:00",
+    "source": "gitlab_free_push_limit.md",
+    "source_path": "data/docs/gitlab/gitlab_free_push_limit.md"
+  },
+  "e44e31a9-275d-5e6a-91a6-df22fdf886eb": {
+    "chunk_count": 20,
+    "content_hash": "a9a6ec7cb9bbac284fc4fcbb1d35bd192b0def5c4224e13448e923e5898a41ad",
+    "doc_id": "e44e31a9-275d-5e6a-91a6-df22fdf886eb",
+    "ingested_at": "2026-12-29T11:51:43.454912+00:00",
+    "source": "gitlab_branch_rules.md",
+    "source_path": "data/docs/gitlab/gitlab_branch_rules.md"
+  },
+  "e49aff27-6c7d-57c5-bbd6-86082b262c49": {
+    "chunk_count": 15,
+    "content_hash": "454eecfe5176dea8738cf7a861c78e817e56c1b89e7aee08c12fb634e23d38c4",
+    "doc_id": "e49aff27-6c7d-57c5-bbd6-86082b262c49",
+    "ingested_at": "2026-12-29T11:51:43.542720+00:00",
+    "source": "gitlab_group_troubleshooting.md",
+    "source_path": "data/docs/gitlab/gitlab_group_troubleshooting.md"
+  },
+  "ec06a3fb-f73a-58de-a8d6-ce149c1e354c": {
+    "chunk_count": 12,
+    "content_hash": "d3296d4030143fa818d654c1d11c46c9b1e87ebec1dbd68c360d4479694d8cbf",
+    "doc_id": "ec06a3fb-f73a-58de-a8d6-ce149c1e354c",
+    "ingested_at": "2026-12-29T11:51:43.538205+00:00",
+    "source": "gitlab_group_ssh_certificates.md",
+    "source_path": "data/docs/gitlab/gitlab_group_ssh_certificates.md"
+  },
+  "ef9fac1b-3a0b-5556-acc6-dd92bfe26ee5": {
+    "chunk_count": 30,
+    "content_hash": "9cfc12d19a730e8e4eec3ee7eea522536fda70a98710130ac4442f77124b66a2",
+    "doc_id": "ef9fac1b-3a0b-5556-acc6-dd92bfe26ee5",
+    "ingested_at": "2026-12-29T11:51:43.476096+00:00",
+    "source": "gitlab_ci_variables_scope.md",
+    "source_path": "data/docs/gitlab/gitlab_ci_variables_scope.md"
+  },
+  "f1553564-2681-5012-987c-f5f91ed77ef1": {
+    "chunk_count": 28,
+    "content_hash": "451fe6987aecda679f353b8ddd46b2ae4faff7c48ea8572dd32e18de2de7bf53",
+    "doc_id": "f1553564-2681-5012-987c-f5f91ed77ef1",
+    "ingested_at": "2026-12-29T11:51:43.633410+00:00",
+    "source": "gitlab_saml_sso.md",
+    "source_path": "data/docs/gitlab/gitlab_saml_sso.md"
+  },
+  "f2a37cea-0035-51a9-b337-e399614ccdfc": {
+    "chunk_count": 13,
+    "content_hash": "1757521e7a72529bad9b9fdcacdcf47ef78c67b77a46c6ac4ae961311edc1549",
+    "doc_id": "f2a37cea-0035-51a9-b337-e399614ccdfc",
+    "ingested_at": "2026-12-29T11:51:43.526419+00:00",
+    "source": "gitlab_free_user_limit.md",
+    "source_path": "data/docs/gitlab/gitlab_free_user_limit.md"
+  },
+  "f9f37b63-e29a-5f27-846c-f2ba86b7203f": {
+    "chunk_count": 8,
+    "content_hash": "e821bafced1ce1aac168505044ba2535cf297fc5a14ea0693939fa964d0d07b0",
+    "doc_id": "f9f37b63-e29a-5f27-846c-f2ba86b7203f",
+    "ingested_at": "2026-12-29T11:51:43.490575+00:00",
+    "source": "gitlab_create_accounts.md",
+    "source_path": "data/docs/gitlab/gitlab_create_accounts.md"
+  },
+  "ff14eac0-1df2-59f9-bcd7-90590cd3984f": {
+    "chunk_count": 19,
+    "content_hash": "6b42438313df8da8d13a7791ccc145b141b41c589d38d3440c4fa2e08c712cd9",
+    "doc_id": "ff14eac0-1df2-59f9-bcd7-90590cd3984f",
+    "ingested_at": "2026-12-29T11:51:43.483606+00:00",
+    "source": "gitlab_container_registry_auth.md",
+    "source_path": "data/docs/gitlab/gitlab_container_registry_auth.md"
   }
 }

@@ -36,7 +36,7 @@ flowchart LR
         Retrieve["<b>retrieve</b><br/>Hybrid RRF Top-K<br/>(Max Sim &gt;= 0.88?)"]
         Grade["<b>grade_documents (Tier 2)</b><br/>Cohere v3 / FlashRank<br/>Cutoff &gt;= 0.02"]
         WebSearch["<b>web_search</b><br/>Tavily Fallback<br/>(0 Docs &amp; Tech Q)"]
-        Generate["<b>generate + Tier 3 Guardrails</b><br/>OpenRouter (Fast / Slow Retry)<br/>Presidio PII • [doc_id] Citations<br/>Zero-Source Refusal Gate"]
+        Generate["<b>generate + Tier 3 Guardrails</b><br/>OpenRouter (Fast / Slow Retry)<br/>Deterministic PII/Secret Scrub • [doc_id] Citations<br/>Zero-Source Refusal Gate"]
         Evaluate["<b>evaluate_answer (Judge)</b><br/>LLM Groundedness Check<br/>Max 3 Retries → Safe Refusal"]
         Final(["<b>Verified Response + Telemetry</b><br/>SSE Stream • CE Score • Latency"])
 

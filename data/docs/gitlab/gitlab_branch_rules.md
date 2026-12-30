@@ -1,0 +1,239 @@
+<!-- Source: https://gitlab.com/gitlab-org/gitlab/-/raw/master/doc/user/project/repository/branches/branch_rules.md -->
+- Tier: Free, Premium, Ultimate
+- Offering: GitLab.com, GitLab Self-Managed, GitLab Dedicated
+
+GitLab provides multiple methods to protect individual branches. These methods
+ensure your branches receive oversight and quality checks from their creation to their deletion:
+
+- Apply enhanced security and protection to your project's [default branch](default.md).
+- Configure [protected branches](protected.md) to:
+  - Limit who can push and merge to a branch.
+  - Manage if users can force push to the branch.
+  - Manage if changes to files listed in the `CODEOWNERS` file can be pushed directly to the branch.
+- Configure [approval rules](../../merge_requests/approvals/rules.md#approvals-for-protected-branches) to manage review requirements and implement [security-related approvals](../../merge_requests/approvals/rules.md#security-approvals).
+- Integrate with third-party [status checks](../../merge_requests/status_checks.md)
+  to ensure the contents of your branch meets your defined quality standards.
+
+You can manage your branches:
+
+- With the GitLab user interface.
+- With Git on the command line.
+- With the [Branches API](../../../../api/branches.md).
+
+## View branch rules
+
+The branch rules overview page shows all branches with any configured protections,
+and their protection methods:
+
+Prerequisites:
+
+- The Maintainer or Owner role for the project, or a [custom role](../../../custom_roles/_index.md)
+  with the `admin_protected_branch` or `manage_merge_request_settings` permission.
+
+With the `admin_protected_branch` permission, you can view only rules that target a branch name
+or pattern.
+For those rules, the approval rules, status checks, and squash option are hidden.
+
+With the `manage_merge_request_settings` permission, you can view only the approval rules,
+status checks, and squash option for each rule.
+The **Protect branch** settings are hidden.
+
+To view the branch rules overview list:
+
+1. In the top bar, select **Search or go to** and find your project.
+1. In the left sidebar, select **Settings** > **Repository**.
+1. Expand **Branch rules** to view all branches with protections.
+
+### View branch rule details
+
+To view branch rules and protections for a single branch:
+
+1. In the top bar, select **Search or go to** and find your project.
+1. In the left sidebar, select **Settings** > **Repository**.
+1. Expand **Branch rules** to view all branches with protections.
+1. Identify the branch you want and select **View details**.
+
+## Create a branch rule
+
+Prerequisites:
+
+- One of the following for the project:
+  - The Maintainer or Owner role.
+  - To create a rule for a branch name or pattern, a custom role with the
+    `admin_protected_branch` permission.
+  - To create an **All branches** or **All protected branches** rule, a custom role with the
+    `manage_merge_request_settings` permission.
+
+To create a branch rule:
+
+1. In the top bar, select **Search or go to** and find your project.
+1. In the left sidebar, select **Settings** > **Repository**.
+1. Expand **Branch rules**.
+1. Select **Add branch rule**.
+1. Choose one of the following options:
+   - To enter a specific branch name or pattern:
+     1. Select **Branch name or pattern**.
+     1. From the **Create branch rule** dropdown list, select a branch name or create a [wildcard](protected.md#use-wildcard-rules) with `*`.
+   - To protect all branches in the project:
+     1. Select **All branches**.
+     1. On the rule's details page, under **Merge request approvals**, enter the required number of approvals for the rule.
+   - To protect all branches in the project that are already specified as protected:
+     1. Select **All protected branches**.
+     1. On the rule's details page, under **Merge request approvals**, enter the required number of approvals for the rule.
+
+### Add a branch rule protection
+
+> [!note]
+> Not available for `all branches`.
+
+To add protections to a new branch:
+
+1. In the top bar, select **Search or go to** and find your project.
+1. In the left sidebar, select **Settings** > **Repository**.
+1. Expand **Branch rules**.
+1. Select **Add branch rule**.
+1. Select one of **All protected branches** or **Branch name or pattern**.
+1. Select **Create branch rule**.
+
+### Add an approval rule
+
+- Tier: Premium, Ultimate
+- Offering: GitLab.com, GitLab Self-Managed, GitLab Dedicated
+
+> [!note]
+> Not available for `all branches`.
+
+Prerequisites:
+
+- The Maintainer or Owner role for the project, or a custom role with the
+  `manage_merge_request_settings` permission.
+
+To add a merge request approval rule:
+
+1. From the [branch rule details](#view-branch-rule-details) page, go to the **Merge request approvals** section.
+1. In the **Approval rules** section, select **Add approval rule**.
+1. In the right sidebar, complete the fields:
+   - Enter a **Rule name**.
+   - In **Required number of approvals**, enter a value (`0`-`100`).
+
+     A value of `0` makes [the rule optional](../../merge_requests/approvals/rules.md#configure-optional-approval-rules), and any number greater than `0` creates a required rule.
+     The maximum number of required approvals is `100`.
+   - Select users or groups that are
+     [eligible to approve](../../merge_requests/approvals/rules.md#eligible-approvers).
+
+     GitLab suggests approvers based on previous authors of the files changed by the merge request.
+1. Select **Save changes**.
+
+For additional information, see [approval rules](../../merge_requests/approvals/rules.md#approvals-for-protected-branches).
+
+### Edit squash commits option
+
+- Tier: Premium, Ultimate
+- Offering: GitLab.com, GitLab Self-Managed, GitLab Dedicated
+
+Prerequisites:
+
+- The Maintainer or Owner role for the project, or a custom role with the
+  `manage_merge_request_settings` permission.
+- In GitLab Free, this feature is available only if the branch rule targets **All branches**.
+- In GitLab Premium and GitLab Ultimate, this feature is available for all branch rules.
+  If the branch has an unprotect access level, you must be allowed to unprotect the branch.
+  For more information, see [control who can unprotect branches](protected.md#control-who-can-unprotect-branches).
+
+To edit a squash option:
+
+1. From the [branch rule details](#view-branch-rule-details) page, go to the **Squash commits when merging** section.
+1. Select **Edit**.
+1. Select one of the following options:
+
+   - **Default**: Removes the branch-level squash setting and inherits from the project's default settings.
+     This option is not available for the **All branches** rule, which defines the project's default settings.
+   - **Do not allow**: Squashing is never allowed and the checkbox is hidden.
+   - **Allow**: Checkbox is visible and unselected by default.
+   - **Encourage**: Checkbox is visible and selected by default.
+   - **Require**: Squashing is always performed. Checkbox is visible and selected, and users cannot change it.
+
+1. Select **Save changes**.
+
+### Add a status check service
+
+- Tier: Ultimate
+- Offering: GitLab.com, GitLab Self-Managed, GitLab Dedicated
+
+> [!note]
+> Not available for `all protected branches`.
+
+Prerequisites:
+
+- The Maintainer or Owner role for the project, or a custom role with the
+  `manage_merge_request_settings` permission.
+
+To add a status check service:
+
+1. From the [branch rule details](#view-branch-rule-details) page, go to the **Status checks** section.
+1. Select **Add status check**.
+1. Enter the **Service name**.
+1. In the **API to check** field, enter the URL.
+
+   You should use an HTTPS URL to protect your merge request data in transit.
+
+For more information, see [external status checks](../../merge_requests/status_checks.md).
+
+## Edit a branch rule target
+
+Prerequisites:
+
+- The Maintainer or Owner role for the project, or a custom role with the
+  `admin_protected_branch` permission.
+- If the branch has an unprotect access level, you must be allowed to unprotect the branch.
+  For more information, see [control who can unprotect branches](protected.md#control-who-can-unprotect-branches).
+
+To edit a branch rule target:
+
+1. In the top bar, select **Search or go to** and find your project.
+1. In the left sidebar, select **Settings** > **Repository**.
+1. Expand **Branch rules** to view all branches with protections.
+1. Identify the branch you want and select **View details**.
+1. In the **Rule target** section, select **Edit**.
+1. Edit the information as needed.
+1. Select **Update**.
+
+### Edit a branch rule protection
+
+For information about branch protection controls, see [Protected branches](protected.md).
+
+> [!note]
+> Not available for `all branches`.
+
+## Delete a branch rule
+
+Prerequisites:
+
+- One of the following for the project:
+  - The Maintainer or Owner role.
+  - To delete a rule for a branch name or pattern, a custom role with the
+    `admin_protected_branch` permission.
+  - To delete the **All protected branches** rule, a custom role with the
+    `manage_merge_request_settings` permission.
+- If the branch has an unprotect access level, you must be allowed to unprotect the branch.
+  For more information, see [control who can unprotect branches](protected.md#control-who-can-unprotect-branches).
+
+To delete a branch rule:
+
+1. In the top bar, select **Search or go to** and find your project.
+1. In the left sidebar, select **Settings** > **Repository**.
+1. Expand **Branch rules**.
+1. Next to a rule you want to delete, select **View details**.
+1. In the upper-right corner, select **Delete rule**.
+1. On the confirmation dialog, select **Delete branch rule**.
+
+> [!note]
+> Deleting a branch rule is not available for rules targeting `all branches`.
+
+## Related topics
+
+- [Default branch](default.md)
+- [Protected branches](protected.md)
+- [Protect your repository](../protect.md)
+- [Branching strategies](strategies/_index.md)
+- [Merge request approvals](../../merge_requests/approvals/_index.md)
