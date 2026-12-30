@@ -18,14 +18,16 @@ export default class ErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex flex-col items-center justify-center min-h-[400px] p-8 text-center">
-          <AlertTriangle size={48} className="text-yellow-400 mb-4" />
-          <h2 className="text-xl font-semibold text-zinc-100 mb-2">Something went wrong</h2>
-          <p className="text-zinc-400 mb-4 max-w-md">
-            {this.state.error?.message || 'An unexpected error occurred'}
+        <div className="flex flex-col items-center justify-center min-h-[400px] p-8 text-center bg-slate-50">
+          <div className="w-11 h-11 rounded-full bg-red-50 border border-red-200 flex items-center justify-center text-red-600 mb-4">
+            <AlertTriangle size={20} />
+          </div>
+          <h2 className="text-lg font-semibold text-slate-900 mb-1.5">Something went wrong</h2>
+          <p className="text-sm text-slate-600 mb-5 max-w-md">
+            {this.state.error?.message || 'An unexpected error occurred while rendering this view.'}
           </p>
-          <Button onClick={() => window.location.reload()}>
-            <RefreshCw size={16} className="mr-2" /> Reload Page
+          <Button variant="outline" onClick={() => window.location.reload()}>
+            <RefreshCw size={15} className="mr-2" /> Reload page
           </Button>
         </div>
       )

@@ -1,4 +1,4 @@
-import { useState, createContext, useContext, useCallback, type ReactNode } from 'react'
+import { useState, createContext, useContext, useCallback, useRef, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { X } from 'lucide-react'
 
@@ -13,34 +13,39 @@ export function useToast() {
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([])
-  let nextId = 0
+  const nextIdRef = useRef(0)
 
   const addToast = useCallback((message: string, type: ToastType = 'info') => {
-    const id = ++nextId
-    setToasts(prev => [...prev, { id, message, type }])
-    setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 4000)
+    const id = ++nextIdRef.current
+    setToasts((prev) => [...prev, { id, message, type }])
+    setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 4000)
   }, [])
 
-  const removeToast = (id: number) => setToasts(prev => prev.filter(t => t.id !== id))
+  const removeToast = (id: number) => setToasts((prev) => prev.filter((t) => t.id !== id))
 
   return (
     <ToastContext.Provider value={{ toast: addToast }}>
       {children}
       <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2">
-        {toasts.map(t => (
+        {toasts.map((t) => (
           <div
             key={t.id}
             className={cn(
-              'flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg border animate-in slide-in-from-right',
+              'flex items-center gap-3 px-4 py-2.5 rounded-lg shadow-md border text-sm transition-all duration-150',
               {
-                'bg-green-900/80 border-green-500/30 text-green-200': t.type === 'success',
-                'bg-red-900/80 border-red-500/30 text-red-200': t.type === 'error',
-                'bg-zinc-900 border-yellow-400/30 text-zinc-100': t.type === 'info',
+                'bg-emerald-50 border-emerald-200 text-emerald-900': t.type === 'success',
+                'bg-red-50 border-red-200 text-red-900': t.type === 'error',
+                'bg-white border-slate-200 text-slate-800': t.type === 'info',
               }
             )}
           >
-            <span className="text-sm">{t.message}</span>
-            <button onClick={() => removeToast(t.id)} className="ml-2 opacity-60 hover:opacity-100">
+            <span>{t.message}</span>
+            <button
+              type="button"
+              onClick={() => removeToast(t.id)}
+              className="ml-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+              aria-label="Dismiss notification"
+            >
               <X size={14} />
             </button>
           </div>

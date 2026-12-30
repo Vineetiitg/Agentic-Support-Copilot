@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { Send, Square, Globe } from 'lucide-react'
+import { ArrowUp, Square, Globe, Lock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -12,27 +12,32 @@ interface Props {
   onToggleWebSearch?: (enabled: boolean) => void
 }
 
-export default function ChatInput({ onSend, onStop, isStreaming, disabled, webSearchEnabled: initialWebSearch, onToggleWebSearch }: Props) {
+export default function ChatInput({
+  onSend,
+  onStop,
+  isStreaming,
+  disabled,
+  webSearchEnabled: controlledWebSearch,
+  onToggleWebSearch,
+}: Props) {
   const [input, setInput] = useState('')
-  const [webSearch, setWebSearch] = useState(initialWebSearch ?? false)
+  const [localWebSearch, setLocalWebSearch] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
-  useEffect(() => {
-    if (initialWebSearch !== undefined) {
-      setWebSearch(initialWebSearch)
-    }
-  }, [initialWebSearch])
+  const webSearch = controlledWebSearch !== undefined ? controlledWebSearch : localWebSearch
 
   const toggleSearch = () => {
     const nextVal = !webSearch
-    setWebSearch(nextVal)
+    if (controlledWebSearch === undefined) {
+      setLocalWebSearch(nextVal)
+    }
     onToggleWebSearch?.(nextVal)
   }
 
   useEffect(() => {
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto'
-      textareaRef.current.style.height = Math.min(textareaRef.current.scrollHeight, 150) + 'px'
+      textareaRef.current.style.height = Math.min(textareaRef.current.scrollHeight, 160) + 'px'
     }
   }, [input])
 
@@ -51,51 +56,64 @@ export default function ChatInput({ onSend, onStop, isStreaming, disabled, webSe
   }
 
   return (
-    <div className="glass-card p-3">
-      {/* Control bar with Web Search toggle */}
-      <div className="flex items-center justify-between pb-2 mb-2 border-b border-zinc-800">
-        <button
-          type="button"
-          onClick={toggleSearch}
-          className={cn(
-            "flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-all duration-200 cursor-pointer",
-            webSearch
-              ? "bg-yellow-400/15 text-yellow-300 border border-yellow-400/40"
-              : "bg-zinc-900 text-zinc-400 hover:text-zinc-200 border border-zinc-800 hover:bg-zinc-800"
-          )}
-          title={webSearch ? "Web Search Fallback is ON (Tavily)" : "Web Search Fallback is OFF (Local Docs Only)"}
-        >
-          <Globe size={13} className={webSearch ? "text-yellow-400 animate-pulse" : "text-zinc-500"} />
-          <span>Web Search: <strong className={webSearch ? "text-yellow-300" : "text-zinc-400"}>{webSearch ? "ON" : "OFF"}</strong></span>
-        </button>
-
-        <span className="text-[11px] text-zinc-500">
-          {webSearch ? "🌐 Searches web if docs insufficient" : "🔒 Strict local documentation only"}
-        </span>
-      </div>
-
+    <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 focus-within:border-blue-600/60 focus-within:ring-2 focus-within:ring-blue-600/10 transition-colors duration-150">
       <div className="flex items-end gap-2">
         <textarea
+          id="chat-question-input"
+          name="query"
           ref={textareaRef}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Ask a support question..."
+          placeholder="Ask a question about the docs..."
+          aria-label="Ask a question about the documentation"
           rows={1}
           disabled={disabled}
-          className="flex-1 resize-none bg-transparent text-zinc-100 placeholder:text-zinc-500 text-sm focus:outline-none min-h-[40px] max-h-[150px] py-2"
+          className="flex-1 resize-none bg-transparent text-slate-900 placeholder:text-slate-400 text-sm focus:outline-none min-h-[38px] max-h-[160px] py-1.5 leading-relaxed"
         />
         {isStreaming ? (
-          <Button variant="destructive" size="icon" onClick={onStop} title="Stop generation">
-            <Square size={16} />
+          <Button variant="destructive" size="icon" onClick={onStop} title="Stop generation" aria-label="Stop generation">
+            <Square size={14} />
           </Button>
         ) : (
-          <Button size="icon" onClick={handleSubmit} disabled={!input.trim() || disabled} title="Send message">
-            <Send size={16} />
+          <Button
+            size="icon"
+            onClick={handleSubmit}
+            disabled={!input.trim() || disabled}
+            title="Send question"
+            aria-label="Send question"
+          >
+            <ArrowUp size={16} />
           </Button>
         )}
       </div>
-      <p className="text-[10px] text-zinc-600 mt-1.5 text-right">Shift+Enter for new line</p>
+
+      <div className="flex items-center justify-between pt-2 mt-1.5 border-t border-slate-100">
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={toggleSearch}
+            className={cn(
+              'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border transition-colors duration-150 cursor-pointer',
+              webSearch
+                ? 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100/70'
+                : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-800'
+            )}
+            title={webSearch ? 'Web search fallback is enabled' : 'Strict local docs mode'}
+          >
+            {webSearch ? <Globe size={12} /> : <Lock size={12} />}
+            <span>Web search: {webSearch ? 'On' : 'Off'}</span>
+          </button>
+
+          <span className="hidden sm:inline text-xs text-slate-400">
+            {webSearch ? 'Falls back to web if docs miss' : 'Local docs only'}
+          </span>
+        </div>
+
+        <span className="hidden sm:inline text-[11px] text-slate-400">
+          Enter to send
+        </span>
+      </div>
     </div>
   )
 }

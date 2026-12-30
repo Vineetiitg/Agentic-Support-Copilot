@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ThumbsUp, ThumbsDown } from 'lucide-react'
+import { ThumbsUp, ThumbsDown, Check } from 'lucide-react'
 import apiClient from '@/api/client'
 
 interface Props {
@@ -25,8 +25,9 @@ export default function FeedbackButtons({ query, answer }: Props) {
 
   if (submitted) {
     return (
-      <span className="text-xs text-zinc-500">
-        {submitted === 'positive' ? '👍 Thanks!' : '👎 We\'ll improve'}
+      <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+        <Check size={12} className="text-emerald-600" />
+        {submitted === 'positive' ? 'Marked helpful' : 'Feedback saved'}
       </span>
     )
   }
@@ -34,18 +35,22 @@ export default function FeedbackButtons({ query, answer }: Props) {
   return (
     <div className="flex items-center gap-1">
       <button
+        type="button"
         onClick={() => handleFeedback(true)}
-        className="p-1 rounded hover:bg-green-500/10 text-zinc-500 hover:text-green-400 transition-colors"
+        className="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-emerald-600 transition-colors cursor-pointer"
         title="Helpful"
+        aria-label="Mark response helpful"
       >
-        <ThumbsUp size={14} />
+        <ThumbsUp size={13} />
       </button>
       <button
+        type="button"
         onClick={() => handleFeedback(false)}
-        className="p-1 rounded hover:bg-red-500/10 text-zinc-500 hover:text-red-400 transition-colors"
+        className="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-red-600 transition-colors cursor-pointer"
         title="Not helpful"
+        aria-label="Mark response not helpful"
       >
-        <ThumbsDown size={14} />
+        <ThumbsDown size={13} />
       </button>
     </div>
   )
